@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -1242,3 +1243,4 @@ private struct TOCRowView: View {
         .onHover { isHovered = $0 }
     }
 }
+#endif

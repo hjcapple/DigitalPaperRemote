@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 public struct AppSettingsView: View {
@@ -180,3 +181,4 @@ public struct AppSettingsView: View {
         .formStyle(.grouped)
     }
 }
+#endif

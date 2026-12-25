@@ -1,9 +1,11 @@
 import Foundation
+import Darwin
+#if os(macOS)
 import IOKit
 import IOKit.usb
-import Darwin
+#endif
 
-public struct DPTConnectionEndpoint: Equatable, Sendable, Identifiable {
+public struct DPTConnectionEndpoint: Equatable, Sendable, Identifiable, Hashable {
     public enum Transport: String, Sendable {
         case usb = "USB"
         case wifi = "Wi-Fi"
@@ -17,6 +19,20 @@ public struct DPTConnectionEndpoint: Equatable, Sendable, Identifiable {
     public let usbSerialNumber: String?
     public let productName: String
 
+    public init(
+        transport: Transport,
+        host: String,
+        bsdInterface: String?,
+        usbSerialNumber: String?,
+        productName: String
+    ) {
+        self.transport = transport
+        self.host = host
+        self.bsdInterface = bsdInterface
+        self.usbSerialNumber = usbSerialNumber
+        self.productName = productName
+    }
+
     public var displaySummary: String {
         switch transport {
         case .usb:
@@ -25,11 +41,95 @@ public struct DPTConnectionEndpoint: Equatable, Sendable, Identifiable {
             }
             return "USB 数据线直连"
         case .wifi:
-            return "网络 / Wi-Fi (\(host))"
+            return "Wi-Fi 无线 (\(host))"
         }
     }
 }
 
+/// Discovers Sony Digital Paper (`_digitalpaper._tcp`) over local Wi-Fi via Bonjour (works on both iPhone and Mac).
+public enum DPTBonjourDiscovery {
+    public static func discoverWiFiHosts(timeout: TimeInterval = 2.0) async -> [String] {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                let helper = BonjourCollector()
+                helper.start(timeout: timeout) { hosts in
+                    continuation.resume(returning: hosts)
+                }
+            }
+        }
+    }
+
+    private final class BonjourCollector: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+        private let browser = NetServiceBrowser()
+        private var services: [NetService] = []
+        private var discoveredHosts: [String] = []
+        private var finished = false
+        private var completion: (([String]) -> Void)?
+        private var selfRetain: BonjourCollector?
+
+        func start(timeout: TimeInterval, completion: @escaping ([String]) -> Void) {
+            self.selfRetain = self
+            self.completion = completion
+            browser.delegate = self
+            browser.searchForServices(ofType: "_digitalpaper._tcp.", inDomain: "local.")
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
+                self?.finish()
+            }
+        }
+
+        private func finish() {
+            guard !finished else { return }
+            finished = true
+            browser.stop()
+            for svc in services {
+                svc.stop()
+            }
+            services.removeAll()
+            let unique = NSOrderedSet(array: discoveredHosts).array as? [String] ?? discoveredHosts
+            let cb = completion
+            completion = nil
+            selfRetain = nil
+            cb?(unique)
+        }
+
+        func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+            services.append(service)
+            service.delegate = self
+            service.resolve(withTimeout: 1.5)
+        }
+
+        func netServiceDidResolveAddress(_ sender: NetService) {
+            // Prefer concrete IPv4 addresses first so connecting does not depend on `.local` DNS retry
+            if let addrs = sender.addresses {
+                for addrData in addrs {
+                    addrData.withUnsafeBytes { rawPtr in
+                        guard let base = rawPtr.baseAddress else { return }
+                        let sa = base.assumingMemoryBound(to: sockaddr.self)
+                        if Int32(sa.pointee.sa_family) == AF_INET {
+                            var sin = base.assumingMemoryBound(to: sockaddr_in.self).pointee
+                            var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+                            if inet_ntop(AF_INET, &sin.sin_addr, &buf, socklen_t(INET_ADDRSTRLEN)) != nil {
+                                let ip = String(cString: buf)
+                                if !ip.hasPrefix("127.") && !ip.hasPrefix("169.254.") {
+                                    discoveredHosts.append(ip)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if var host = sender.hostName, !host.isEmpty {
+                if host.hasSuffix(".") {
+                    host.removeLast()
+                }
+                discoveredHosts.append(host)
+            }
+        }
+    }
+}
+
+#if os(macOS)
 public enum DPTUsbDiscovery {
     public static let sonyVendorID: Int = 0x054C
     public static let pidCDCACM: Int = 0x0BE5
@@ -333,3 +433,4 @@ public enum DPTUsbDiscovery {
         return addrs
     }
 }
+#endif

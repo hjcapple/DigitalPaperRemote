@@ -1,7 +1,10 @@
-import AppKit
 import Foundation
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
+#if os(macOS)
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var keyMonitor: Any?
@@ -13,7 +16,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let vm = self.viewModel else { return event }
-            // Do not hijack keystrokes when typing in a TextField / NSTextView or when a modal sheet is open
             if let responder = event.window?.firstResponder, responder is NSTextView {
                 return event
             }
@@ -55,20 +57,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 }
+#endif
 
 @main
 struct DigitalPaperControllerApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var viewModel = ControllerViewModel()
     @State private var miniController: MiniRemoteWindowController?
+    #endif
+    @StateObject private var viewModel = ControllerViewModel()
 
     init() {
+        #if os(macOS)
         if CommandLine.arguments.contains("--self-test") {
             Self.runCLISelfTestAndExit()
         }
+        #endif
     }
 
     var body: some Scene {
+        #if os(macOS)
         WindowGroup {
             MainWindowView(
                 vm: viewModel,
@@ -186,8 +194,17 @@ struct DigitalPaperControllerApp: App {
         Settings {
             AppSettingsView(vm: viewModel)
         }
+        #else
+        WindowGroup {
+            iOSLibraryView(vm: viewModel)
+                .onAppear {
+                    viewModel.start()
+                }
+        }
+        #endif
     }
 
+    #if os(macOS)
     private func toggleMiniRemote() {
         if miniController == nil {
             miniController = MiniRemoteWindowController(viewModel: viewModel)
@@ -275,4 +292,5 @@ struct DigitalPaperControllerApp: App {
         sema.wait()
         Foundation.exit(exitCode)
     }
+    #endif
 }

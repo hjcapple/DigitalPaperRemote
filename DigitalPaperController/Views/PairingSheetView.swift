@@ -1,8 +1,10 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 public struct PairingSheetView: View {
     @ObservedObject var vm: ControllerViewModel
     @FocusState private var isPINFocused: Bool
+    @State private var showKeyImporter: Bool = false
 
     public init(vm: ControllerViewModel) {
         self.vm = vm
@@ -18,7 +20,7 @@ public struct PairingSheetView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("索尼电子纸独立配对向导")
                         .font(.title3.weight(.bold))
-                    Text("无需安装官方 Digital Paper App，也无需触摸电子纸屏幕")
+                    Text("无需官方 App，也无需触摸电子纸屏幕")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -35,9 +37,17 @@ public struct PairingSheetView: View {
                     Text(vm.pairingStatusMessage)
                         .font(.callout)
                         .multilineTextAlignment(.center)
-                    Text("请确保电子纸已用 USB 数据线连接到此 Mac 且处于开机状态。")
+                    #if os(macOS)
+                    Text("请确保电子纸已通过 USB 数据线或同一 Wi-Fi 连接且处于开机状态。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    #else
+                    Text("请确保 iPhone 与电子纸连接在同一个 Wi-Fi 网络且电子纸处于唤醒状态。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    #endif
                 }
                 .frame(maxWidth: .infinity, minHeight: 150)
 
@@ -50,7 +60,7 @@ public struct PairingSheetView: View {
                             .font(.subheadline.weight(.semibold))
                     }
 
-                    Text("现在请看一眼你的索尼电子纸墨水屏，屏幕上会自动弹出一串数字 PIN 码（无需点击电子纸屏幕），请在下方输入该数字：")
+                    Text("请看一眼索尼电子纸墨水屏，屏幕上已自动弹出一串数字 PIN 码（无需点击墨水屏），请在下方输入该数字：")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -62,7 +72,10 @@ public struct PairingSheetView: View {
                             .font(.system(size: 26, weight: .bold, design: .monospaced))
                             .multilineTextAlignment(.center)
                             .textFieldStyle(.roundedBorder)
-                            .frame(width: 240)
+                            #if os(iOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                            .frame(maxWidth: 240)
                             .onAppear {
                                 isPINFocused = true
                             }
@@ -87,6 +100,7 @@ public struct PairingSheetView: View {
                         .controlSize(.large)
                     Text("正在校验 PIN 码、生成 RSA-2048 密钥对并完成设备初始化...")
                         .font(.callout)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, minHeight: 150)
 
@@ -100,10 +114,18 @@ public struct PairingSheetView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Button("重新检测并发起配对") {
-                        Task { await vm.beginStandalonePairing() }
+                    HStack {
+                        TextField("电子纸 IP 或 digitalpaper.local", text: $vm.wifiHostFallback)
+                            .textFieldStyle(.roundedBorder)
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            #endif
+                        Button("重试") {
+                            Task { await vm.beginStandalonePairing() }
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(.borderedProminent)
                 }
                 .frame(maxWidth: .infinity, minHeight: 150)
             }
@@ -111,11 +133,18 @@ public struct PairingSheetView: View {
             Divider()
 
             HStack {
-                Button("已有密钥备份？直接导入...") {
+                Button("导入 .dptkey 备份...") {
+                    #if os(macOS)
                     vm.importKeyBackup()
+                    #else
+                    showKeyImporter = true
+                    #endif
                 }
+                #if os(macOS)
                 .buttonStyle(.link)
-                .help("如果屏幕连显示都彻底损坏看不见 PIN 码，可直接导入之前备份的 .dptkey 文件或密钥文件夹")
+                #else
+                .font(.footnote)
+                #endif
 
                 Spacer()
 
@@ -125,7 +154,7 @@ public struct PairingSheetView: View {
                 .keyboardShortcut(.cancelAction)
 
                 if case .awaitingPIN = vm.pairingStage {
-                    Button("完成配对并连接") {
+                    Button("完成配对") {
                         Task { await vm.submitPairingPIN() }
                     }
                     .buttonStyle(.borderedProminent)
@@ -135,6 +164,19 @@ public struct PairingSheetView: View {
             }
         }
         .padding(22)
+        #if os(macOS)
         .frame(width: 470)
+        #else
+        .presentationDetents([.medium, .large])
+        #endif
+        .fileImporter(
+            isPresented: $showKeyImporter,
+            allowedContentTypes: [.data, .json, .item],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let first = urls.first {
+                vm.importBackupFromSecurityScopedURL(first)
+            }
+        }
     }
 }

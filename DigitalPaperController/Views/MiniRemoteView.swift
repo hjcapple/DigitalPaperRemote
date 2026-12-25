@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -136,3 +137,4 @@ public struct MiniRemoteView: View {
         .padding(12)
     }
 }
+#endif

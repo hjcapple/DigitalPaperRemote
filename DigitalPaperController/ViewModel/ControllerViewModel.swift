@@ -1,4 +1,10 @@
+#if os(macOS)
 import AppKit
+public typealias PlatformImage = NSImage
+#else
+import UIKit
+public typealias PlatformImage = UIImage
+#endif
 import Combine
 import Foundation
 import UniformTypeIdentifiers
@@ -112,7 +118,7 @@ public final class ControllerViewModel: ObservableObject {
 
     @Published public var pendingPowerAction: DPTPowerAction?
 
-    @Published public var screenImage: NSImage?
+    @Published public var screenImage: PlatformImage?
     @Published public var isRefreshingScreen: Bool = false
     @Published public var isBusyDocumentOp: Bool = false
     @Published public var statusBanner: String = "准备连接索尼电子纸..."
@@ -168,6 +174,10 @@ public final class ControllerViewModel: ObservableObject {
         didSet { UserDefaults.standard.set(customCredentialDir, forKey: "dpt.customCredentialDir") }
     }
 
+    @Published public var keepPhoneAwakeInReader: Bool = true {
+        didSet { UserDefaults.standard.set(keepPhoneAwakeInReader, forKey: "dpt.keepPhoneAwakeInReader") }
+    }
+
     // MARK: - Private Runtime State
 
     private let client = DPTClient()
@@ -201,6 +211,11 @@ public final class ControllerViewModel: ObservableObject {
         let scopeRaw = defaults.string(forKey: "dpt.libraryScope") ?? LibraryScope.allBooks.rawValue
         self.libraryScope = LibraryScope(rawValue: scopeRaw) ?? .allBooks
         self.showTOCInspector = defaults.bool(forKey: "dpt.showTOCInspector")
+        if defaults.object(forKey: "dpt.keepPhoneAwakeInReader") == nil {
+            self.keepPhoneAwakeInReader = true
+        } else {
+            self.keepPhoneAwakeInReader = defaults.bool(forKey: "dpt.keepPhoneAwakeInReader")
+        }
     }
 
     public var isConnected: Bool {
@@ -391,8 +406,13 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
-    /// Discovers candidate USB / Wi-Fi endpoints (handling CDC-ACM -> CDC-ECM USB switching and NDP warmup).
+    /// Discovers candidate endpoints:
+    /// - macOS: USB CDC-ECM first (with CDC-ACM switching & NDP warmup), then Bonjour / configured Wi-Fi host.
+    /// - iOS: Configured custom Wi-Fi IP/host + Bonjour (`_digitalpaper._tcp`) local network discovery + `digitalpaper.local`.
     private func discoverCandidateEndpoints() async -> [DPTConnectionEndpoint] {
+        var candidates: [DPTConnectionEndpoint] = []
+
+        #if os(macOS)
         let switched = await Task.detached(priority: .userInitiated) {
             DPTUsbDiscovery.switchSerialDevicesToEthernetIfNeeded()
         }.value
@@ -405,7 +425,6 @@ public final class ControllerViewModel: ObservableObject {
             DPTUsbDiscovery.discoverUSBEndpoints()
         }.value
 
-        var candidates: [DPTConnectionEndpoint] = []
         for ep in usbEndpoints {
             candidates.append(ep)
             if let iface = ep.bsdInterface {
@@ -425,13 +444,34 @@ public final class ControllerViewModel: ObservableObject {
                 }
             }
         }
+        #endif
 
+        var wifiHosts: [String] = []
         let hostTrimmed = wifiHostFallback.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !hostTrimmed.isEmpty {
+        if !hostTrimmed.isEmpty && hostTrimmed != "digitalpaper.local" {
+            wifiHosts.append(hostTrimmed)
+        }
+
+        // If no USB device is already found (always true on iPhone), also discover via Bonjour `_digitalpaper._tcp`
+        if candidates.isEmpty {
+            let bonjourHosts = await DPTBonjourDiscovery.discoverWiFiHosts(timeout: 1.8)
+            for h in bonjourHosts where !wifiHosts.contains(h) {
+                wifiHosts.append(h)
+            }
+        }
+
+        if !hostTrimmed.isEmpty && !wifiHosts.contains(hostTrimmed) {
+            wifiHosts.append(hostTrimmed)
+        }
+        if !wifiHosts.contains("digitalpaper.local") {
+            wifiHosts.append("digitalpaper.local")
+        }
+
+        for host in wifiHosts {
             candidates.append(
                 DPTConnectionEndpoint(
                     transport: .wifi,
-                    host: hostTrimmed,
+                    host: host,
                     bsdInterface: nil,
                     usbSerialNumber: nil,
                     productName: "Digital Paper"
@@ -445,8 +485,12 @@ public final class ControllerViewModel: ObservableObject {
     public func connectAutomatically(explicitCredentials: DPTCredentials? = nil) async {
         if showPairingSheet { return }
         if case .connecting = connectionState { return }
-        connectionState = .connecting("正在检测 USB / 网络上的索尼电子纸...")
-        statusBanner = "正在检测索尼电子纸连接..."
+        #if os(macOS)
+        connectionState = .connecting("正在检测 USB / Wi-Fi 上的索尼电子纸...")
+        #else
+        connectionState = .connecting("正在局域网 Wi-Fi 中搜索索尼电子纸...")
+        #endif
+        statusBanner = "正在连接索尼电子纸..."
 
         let credDir = customCredentialDir.isEmpty ? nil : customCredentialDir
         let candidates = await discoverCandidateEndpoints()
@@ -472,7 +516,6 @@ public final class ControllerViewModel: ObservableObject {
                 self.serialNumber = info.serialNumber ?? targetEp.usbSerialNumber ?? ""
                 self.connectionState = .needsPairing(targetEp, info)
                 self.statusBanner = "检测到未配对的电子纸 \(self.deviceModelName)，请完成首次 PIN 码配对"
-                // Automatically launch standalone pairing wizard!
                 await openPairingWizard(preferredEndpoint: targetEp)
                 return
             } catch {
@@ -480,8 +523,13 @@ public final class ControllerViewModel: ObservableObject {
             }
         }
 
-        connectionState = .failed("未检测到设备。请确认数据线已连接且电子纸处于开机（非关机）状态。")
-        statusBanner = "连接失败：请检查 USB 数据线，或按一下电子纸顶部的实体电源键唤醒设备。"
+        #if os(macOS)
+        connectionState = .failed("未检测到设备。请确认数据线已连接或与电子纸处于同一 Wi-Fi 且设备已开机。")
+        statusBanner = "连接失败：请检查数据线 / Wi-Fi，或按一下电子纸顶部电源键唤醒。"
+        #else
+        connectionState = .failed("未在当前 Wi-Fi 找到电子纸。请确认手机与电子纸处于同一局域网且电子纸 Wi-Fi 已开启。")
+        statusBanner = "未连接：请确认电子纸已连入同一 Wi-Fi 并处于唤醒状态，或在设置中输入设备 IP。"
+        #endif
     }
 
     private func periodicHealthCheck() async {
@@ -500,6 +548,7 @@ public final class ControllerViewModel: ObservableObject {
                 await syncCurrentViewingIfIdle()
             }
         case .disconnected, .failed:
+            #if os(macOS)
             let usbFound = await Task.detached(priority: .utility) {
                 if DPTUsbDiscovery.switchSerialDevicesToEthernetIfNeeded() {
                     return true
@@ -509,6 +558,7 @@ public final class ControllerViewModel: ObservableObject {
             if usbFound {
                 await connectAutomatically()
             }
+            #endif
         case .connecting, .needsPairing:
             break
         }
@@ -622,6 +672,40 @@ public final class ControllerViewModel: ObservableObject {
 
     // MARK: - Standalone Key Backup Export & Import
 
+    public func createBackupTemporaryFileURL() -> URL? {
+        let cred = activeCredentialInfo ?? DPTAuthStore.bestCredentials(matchingSerial: serialNumber.isEmpty ? nil : serialNumber)
+        guard let cred else { return nil }
+        let snSuffix = cred.workspaceSerial ?? (serialNumber.isEmpty ? "backup" : serialNumber)
+        let dstURL = FileManager.default.temporaryDirectory.appendingPathComponent("DigitalPaper_\(snSuffix).dptkey")
+        try? DPTAuthStore.exportBackupBundle(cred, to: dstURL)
+        return FileManager.default.fileExists(atPath: dstURL.path) ? dstURL : nil
+    }
+
+    public func importBackupFromSecurityScopedURL(_ url: URL) {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+        }
+        do {
+            let imported = try DPTAuthStore.importBackup(from: url)
+            self.activeCredentialInfo = imported
+            self.customCredentialDir = ""
+            if showPairingSheet {
+                Task { await cancelStandalonePairing() }
+            }
+            statusBanner = "已导入密钥到独立密钥库，正在连接电子纸..."
+            Task {
+                await connectAutomatically(explicitCredentials: imported)
+            }
+        } catch {
+            if showPairingSheet {
+                pairingErrorMessage = error.localizedDescription
+            }
+            statusBanner = "导入密钥失败: \(error.localizedDescription)"
+        }
+    }
+
+    #if os(macOS)
     public func exportKeyBackup() {
         let cred = activeCredentialInfo ?? DPTAuthStore.bestCredentials(matchingSerial: serialNumber.isEmpty ? nil : serialNumber)
         guard let cred else {
@@ -630,7 +714,7 @@ public final class ControllerViewModel: ObservableObject {
         }
 
         let panel = NSSavePanel()
-        panel.title = "导出电子纸配对密钥备份（可用于换电脑或屏幕全黑时免配对恢复）"
+        panel.title = "导出电子纸配对密钥备份（可用于换电脑/手机或屏幕全黑时免配对恢复）"
         let snSuffix = cred.workspaceSerial ?? (serialNumber.isEmpty ? "backup" : serialNumber)
         panel.nameFieldStringValue = "DigitalPaper_\(snSuffix).dptkey"
         panel.allowedContentTypes = [.json, .data]
@@ -653,24 +737,9 @@ public final class ControllerViewModel: ObservableObject {
         panel.allowsMultipleSelection = false
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let imported = try DPTAuthStore.importBackup(from: url)
-            self.activeCredentialInfo = imported
-            self.customCredentialDir = ""
-            if showPairingSheet {
-                Task { await cancelStandalonePairing() }
-            }
-            statusBanner = "已导入密钥到独立密钥库，正在连接电子纸..."
-            Task {
-                await connectAutomatically(explicitCredentials: imported)
-            }
-        } catch {
-            if showPairingSheet {
-                pairingErrorMessage = error.localizedDescription
-            }
-            statusBanner = "导入密钥失败: \(error.localizedDescription)"
-        }
+        importBackupFromSecurityScopedURL(url)
     }
+    #endif
 
     // MARK: - Standalone Wi-Fi Management
 
@@ -871,7 +940,7 @@ public final class ControllerViewModel: ObservableObject {
         do {
             let jpegData = try await client.takeScreenshotJPEG()
             guard gen == pageTurnGeneration else { return }
-            if let img = NSImage(data: jpegData) {
+            if let img = PlatformImage(data: jpegData) {
                 self.lastScreenJPEGData = jpegData
                 self.screenImage = img
             }
@@ -1089,7 +1158,7 @@ public final class ControllerViewModel: ObservableObject {
                     }
                     let isUnchangedFromPreviousPage = (baselineJPEG != nil && jpegData == baselineJPEG)
                     if !isUnchangedFromPreviousPage || attempt == 3 {
-                        if let img = NSImage(data: jpegData) {
+                        if let img = PlatformImage(data: jpegData) {
                             self.lastScreenJPEGData = jpegData
                             self.screenImage = img
                             acceptedJPEG = jpegData
@@ -1110,7 +1179,7 @@ public final class ControllerViewModel: ObservableObject {
                !Task.isCancelled,
                self.pageTurnGeneration == generation,
                confirmJPEG != acceptedJPEG,
-               let img = NSImage(data: confirmJPEG) {
+               let img = PlatformImage(data: confirmJPEG) {
                 self.lastScreenJPEGData = confirmJPEG
                 self.screenImage = img
             }
@@ -1155,6 +1224,70 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
+    public func importSecurityScopedPDFs(urls: [URL]) async {
+        var tempCopied: [URL] = []
+        let fm = FileManager.default
+        for u in urls {
+            let accessed = u.startAccessingSecurityScopedResource()
+            defer {
+                if accessed { u.stopAccessingSecurityScopedResource() }
+            }
+            let tmp = fm.temporaryDirectory.appendingPathComponent(u.lastPathComponent)
+            try? fm.removeItem(at: tmp)
+            if (try? fm.copyItem(at: u, to: tmp)) != nil {
+                tempCopied.append(tmp)
+            } else if fm.isReadableFile(atPath: u.path) {
+                tempCopied.append(u)
+            }
+        }
+        await uploadAndOpenPDFs(urls: tempCopied)
+        for tmp in tempCopied where tmp.path.hasPrefix(fm.temporaryDirectory.path) {
+            try? fm.removeItem(at: tmp)
+        }
+    }
+
+    public func exportDocumentTemporaryURL(_ entry: DPTEntry) async -> URL? {
+        guard isConnected else { return nil }
+        isBusyDocumentOp = true
+        defer { isBusyDocumentOp = false }
+        statusBanner = "正在从电子纸下载《\(entry.entryName)》..."
+        do {
+            let data = try await client.downloadDocumentPDF(documentId: entry.entryId)
+            let name = entry.entryName.hasSuffix(".pdf") ? entry.entryName : "\(entry.entryName).pdf"
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            try? FileManager.default.removeItem(at: dst)
+            try data.write(to: dst, options: .atomic)
+            statusBanner = "已准备好《\(name)》"
+            return dst
+        } catch {
+            statusBanner = "下载失败: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    public func captureScreenshotPNGTemporaryURL() async -> URL? {
+        guard isConnected else { return nil }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd_HHmmss"
+        let defaultName = "DPT_\(formatter.string(from: Date())).png"
+        statusBanner = "正在获取 1650×2200 高清 PNG 截图..."
+        do {
+            let pngData = try await client.takeScreenshotPNG()
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(defaultName)
+            try? FileManager.default.removeItem(at: dst)
+            try pngData.write(to: dst, options: .atomic)
+            if let img = PlatformImage(data: pngData) {
+                self.screenImage = img
+            }
+            statusBanner = "已生成高清截图"
+            return dst
+        } catch {
+            statusBanner = "截图失败: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    #if os(macOS)
     public func promptAndUploadPDF() {
         let panel = NSOpenPanel()
         panel.title = "选择要发送到索尼电子纸的 PDF 文档"
@@ -1168,6 +1301,7 @@ public final class ControllerViewModel: ObservableObject {
             }
         }
     }
+    #endif
 
     public func uploadAndOpenPDFs(urls: [URL]) async {
         let pdfURLs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
@@ -1213,6 +1347,7 @@ public final class ControllerViewModel: ObservableObject {
         focusPageJumpTrigger &+= 1
     }
 
+    #if os(macOS)
     public func exportActiveDocumentToMac() {
         guard let activeId = activeDocumentId,
               let entry = entries.first(where: { $0.entryId == activeId }) else {
@@ -1242,6 +1377,7 @@ public final class ControllerViewModel: ObservableObject {
             }
         }
     }
+    #endif
 
     public func deleteDocumentFromDevice(_ entry: DPTEntry) async {
         await deleteEntryFromDevice(entry)
@@ -1466,6 +1602,7 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
+    #if os(macOS)
     public func saveHighResScreenshotPNG() {
         guard isConnected else { return }
         let formatter = DateFormatter()
@@ -1484,7 +1621,7 @@ public final class ControllerViewModel: ObservableObject {
             do {
                 let pngData = try await client.takeScreenshotPNG()
                 try pngData.write(to: dstURL, options: .atomic)
-                if let img = NSImage(data: pngData) {
+                if let img = PlatformImage(data: pngData) {
                     self.screenImage = img
                 }
                 statusBanner = "已保存高清截图至 \(dstURL.lastPathComponent)"
@@ -1493,4 +1630,5 @@ public final class ControllerViewModel: ObservableObject {
             }
         }
     }
+    #endif
 }

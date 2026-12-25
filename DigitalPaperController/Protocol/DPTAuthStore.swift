@@ -49,7 +49,7 @@ public enum DPTAuthError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .credentialsNotFound:
-            return "尚未找到该电子纸的配对密钥。请点击「配对新设备」输入屏幕 PIN 码完成首次独立配对，或导入已备份的密钥文件。"
+            return "尚未找到该电子纸的配对密钥。请发起 PIN 码独立配对，或导入已备份的 .dptkey 密钥文件。"
         case .invalidPrivateKey(let detail):
             return "无法解析 RSA 私钥: \(detail)"
         case .keyGenerationFailed(let detail):
@@ -63,21 +63,27 @@ public enum DPTAuthError: LocalizedError {
 }
 
 public enum DPTAuthStore {
-    /// Primary standalone credential store owned exclusively by DigitalPaperController (100% independent of Sony's official app).
+    private static var applicationSupportBase: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+    }
+
+    /// Primary standalone credential store owned exclusively by DigitalPaperController (works on both macOS and iOS).
     public static var standaloneStoreRoot: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/DigitalPaperController", isDirectory: true)
+        applicationSupportBase.appendingPathComponent("DigitalPaperController", isDirectory: true)
     }
 
     public static var standaloneDevicesDirectory: URL {
         standaloneStoreRoot.appendingPathComponent("devices", isDirectory: true)
     }
 
-    /// Legacy Sony Digital Paper App directory (used only for optional automatic one-time migration if present).
+    #if os(macOS)
+    /// Legacy Sony Digital Paper App directory on macOS (used only for optional automatic one-time migration if present).
     public static var officialAppSupportDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Sony Corporation/Digital Paper App/DigitalPaperApp", isDirectory: true)
     }
+    #endif
 
     /// Saves paired credentials into DigitalPaperController's own independent Application Support store.
     @discardableResult
@@ -91,8 +97,7 @@ public enum DPTAuthStore {
         let fm = FileManager.default
         let folderName: String
         if let serial = deviceSerial?.trimmingCharacters(in: .whitespacesAndNewlines), !serial.isEmpty {
-            let sanitized = serial.replacingOccurrences(of: "/", with: "_")
-            folderName = sanitized
+            folderName = serial.replacingOccurrences(of: "/", with: "_")
         } else {
             folderName = "default-\(clientId.prefix(8))"
         }
@@ -116,7 +121,6 @@ public enum DPTAuthStore {
             try folderName.write(to: standaloneStoreRoot.appendingPathComponent("lastdevice.dat"), atomically: true, encoding: .utf8)
         }
 
-        // Restrict private key file permissions to 0600
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: targetDir.appendingPathComponent("privatekey.dat").path)
 
         return DPTCredentials(
@@ -135,7 +139,6 @@ public enum DPTAuthStore {
         var results: [DPTCredentials] = []
         let fm = FileManager.default
 
-        // 1. User-specified custom directory (if set)
         if let customDir = customDirectory, !customDir.isEmpty {
             let url = URL(fileURLWithPath: customDir, isDirectory: true)
             if let cred = loadFromDirectory(url, isStandalone: false) {
@@ -143,7 +146,6 @@ public enum DPTAuthStore {
             }
         }
 
-        // 2. DigitalPaperController's own standalone store (`~/Library/Application Support/DigitalPaperController/devices/*`)
         let lastDevice = (try? String(contentsOf: standaloneStoreRoot.appendingPathComponent("lastdevice.dat"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -160,7 +162,7 @@ public enum DPTAuthStore {
             }
         }
 
-        // 3. Optional fallback / migration from official Sony Digital Paper App or dpt-rp1-py if present
+        #if os(macOS)
         let baseDir = officialAppSupportDirectory
         let lastWorkspaceId = (try? String(contentsOf: baseDir.appendingPathComponent("lastworkspaceid.dat"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -188,12 +190,11 @@ public enum DPTAuthStore {
                 results.append(cred)
             }
         }
+        #endif
 
         return results
     }
 
-    /// Picks the best matching credentials for `serial`, and automatically migrates legacy credentials into our own standalone store
-    /// so DigitalPaperController remains 100% independent even if the official app is uninstalled later.
     public static func bestCredentials(matchingSerial serial: String?, customDirectory: String? = nil) -> DPTCredentials? {
         let all = discoverAllCredentials(customDirectory: customDirectory)
         guard !all.isEmpty else { return nil }
@@ -209,7 +210,6 @@ public enum DPTAuthStore {
             chosen = all[0]
         }
 
-        // Auto-migrate into standalone store if loaded from external/official directory
         if !chosen.isStandaloneStore && (customDirectory == nil || customDirectory!.isEmpty) {
             if let migrated = try? saveToStandaloneStore(
                 clientId: chosen.clientId,
@@ -261,7 +261,7 @@ public enum DPTAuthStore {
 
     // MARK: - Backup Export & Import (.dptkey)
 
-    public static func exportBackupBundle(_ cred: DPTCredentials, to fileURL: URL) throws {
+    public static func encodeBackupBundleData(_ cred: DPTCredentials) throws -> Data {
         let iso = ISO8601DateFormatter().string(from: Date())
         let bundle = DPTKeyBackupBundle(
             formatVersion: 1,
@@ -274,7 +274,11 @@ public enum DPTAuthStore {
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(bundle)
+        return try encoder.encode(bundle)
+    }
+
+    public static func exportBackupBundle(_ cred: DPTCredentials, to fileURL: URL) throws {
+        let data = try encodeBackupBundleData(cred)
         try data.write(to: fileURL, options: .atomic)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
@@ -312,10 +316,10 @@ public enum DPTAuthStore {
         }
     }
 
-    // MARK: - RSA-2048 Key Generation & Signing (Pure Security.framework)
+    // MARK: - Cross-Platform RSA-2048 Key Generation & Signing (macOS + iOS)
 
     /// Generates a fresh 2048-bit RSA keypair in memory and exports OpenSSL-compatible PEM strings
-    /// identical to Sony's `KeyUtils::GenRsa2048KeyPair`.
+    /// using cross-platform `SecKeyCopyExternalRepresentation` (identical on macOS and iOS).
     public static func generateRSA2048KeyPair() throws -> (privateKeyPEM: String, publicKeyPEM: String) {
         let attrs: [CFString: Any] = [
             kSecAttrKeyType: kSecAttrKeyTypeRSA,
@@ -334,22 +338,18 @@ public enum DPTAuthStore {
             throw DPTAuthError.keyGenerationFailed("无法提取 RSA 公钥")
         }
 
-        var privDataRef: CFData?
-        let privStatus = SecItemExport(privateKey, .formatOpenSSL, .pemArmour, nil, &privDataRef)
-        guard privStatus == errSecSuccess,
-              let privData = privDataRef as Data?,
-              let privPEM = String(data: privData, encoding: .utf8) else {
-            throw DPTAuthError.keyGenerationFailed("导出私钥 PEM 失败 (\(privStatus))")
+        guard let privPKCS1 = SecKeyCopyExternalRepresentation(privateKey, &error) as Data? else {
+            let msg = error?.takeRetainedValue().localizedDescription ?? "导出私钥失败"
+            throw DPTAuthError.keyGenerationFailed(msg)
+        }
+        guard let pubPKCS1 = SecKeyCopyExternalRepresentation(publicKey, &error) as Data? else {
+            let msg = error?.takeRetainedValue().localizedDescription ?? "导出公钥失败"
+            throw DPTAuthError.keyGenerationFailed(msg)
         }
 
-        var pubDataRef: CFData?
-        let pubStatus = SecItemExport(publicKey, .formatOpenSSL, .pemArmour, nil, &pubDataRef)
-        guard pubStatus == errSecSuccess,
-              let pubData = pubDataRef as Data?,
-              let pubPEM = String(data: pubData, encoding: .utf8) else {
-            throw DPTAuthError.keyGenerationFailed("导出公钥 PEM 失败 (\(pubStatus))")
-        }
-
+        let privPEM = pemArmor(privPKCS1, header: "-----BEGIN RSA PRIVATE KEY-----", footer: "-----END RSA PRIVATE KEY-----")
+        let spkiPubDER = wrapRSAPublicKeySPKI(pubPKCS1)
+        let pubPEM = pemArmor(spkiPubDER, header: "-----BEGIN RSA PUBLIC KEY-----", footer: "-----END RSA PUBLIC KEY-----")
         return (privPEM, pubPEM)
     }
 
@@ -374,6 +374,30 @@ public enum DPTAuthStore {
         return signature.base64EncodedString()
     }
 
+    private static func pemArmor(_ der: Data, header: String, footer: String) -> String {
+        let b64 = der.base64EncodedString(options: [.lineLength64Characters, .endLineWithLineFeed])
+        return "\(header)\n\(b64)\n\(footer)\n"
+    }
+
+    private static func asn1Length(_ len: Int) -> [UInt8] {
+        if len < 128 { return [UInt8(len)] }
+        var bytes: [UInt8] = []
+        var v = len
+        while v > 0 {
+            bytes.insert(UInt8(v & 0xff), at: 0)
+            v >>= 8
+        }
+        return [0x80 | UInt8(bytes.count)] + bytes
+    }
+
+    private static func wrapRSAPublicKeySPKI(_ pkcs1Pub: Data) -> Data {
+        let algId: [UInt8] = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]
+        let bitStringPayload = [UInt8(0x00)] + [UInt8](pkcs1Pub)
+        let bitString = [UInt8(0x03)] + asn1Length(bitStringPayload.count) + bitStringPayload
+        let seqPayload = algId + bitString
+        return Data([UInt8(0x30)] + asn1Length(seqPayload.count) + seqPayload)
+    }
+
     private static func loadRSAPrivateKey(fromPEM pem: String) throws -> SecKey {
         let lines = pem.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -390,19 +414,6 @@ public enum DPTAuthStore {
             var err: Unmanaged<CFError>?
             if let key = SecKeyCreateWithData(strippedDER as CFData, attrs as CFDictionary, &err) {
                 return key
-            }
-        }
-
-        var format = SecExternalFormat.formatOpenSSL
-        var itemType = SecExternalItemType.itemTypePrivateKey
-        var outItems: CFArray?
-        if let pemData = pem.data(using: .utf8) {
-            let status = SecItemImport(pemData as CFData, nil, &format, &itemType, [], nil, nil, &outItems)
-            if status == errSecSuccess,
-               let array = outItems as? [Any],
-               let first = array.first,
-               CFGetTypeID(first as CFTypeRef) == SecKeyGetTypeID() {
-                return (first as! SecKey)
             }
         }
 
