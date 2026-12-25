@@ -5,6 +5,7 @@ public enum DPTClientError: LocalizedError {
     case invalidURL(String)
     case httpError(status: Int, path: String, message: String)
     case authenticationFailed(String)
+    case pairingRequired(endpoint: DPTConnectionEndpoint, info: DPTRegisterInfo)
 
     public var errorDescription: String? {
         switch self {
@@ -16,6 +17,8 @@ public enum DPTClientError: LocalizedError {
             return "设备接口返回错误 (\(status)) [\(path)]: \(message)"
         case .authenticationFailed(let detail):
             return "设备身份认证失败: \(detail)"
+        case .pairingRequired(_, let info):
+            return "检测到电子纸 \(info.modelName ?? "DPT") (\(info.serialNumber ?? ""))，需要完成首次配对。"
         }
     }
 }
@@ -63,6 +66,10 @@ public actor DPTClient {
         endpoint
     }
 
+    public func activeCredentials() -> DPTCredentials? {
+        credentials
+    }
+
     public func disconnect() {
         httpForwarder?.stop()
         httpsForwarder?.stop()
@@ -72,8 +79,41 @@ public actor DPTClient {
         sessionCookie = nil
     }
 
+    /// Probes whether `target` responds on HTTP `:8080` without requiring pairing credentials.
+    public func probeEndpoint(_ target: DPTConnectionEndpoint) async -> DPTRegisterInfo? {
+        let fw = LocalPortForwarder(remoteHost: target.host, remotePort: Self.deviceHTTPPort, bsdInterface: target.bsdInterface)
+        guard let port = try? fw.start() else { return nil }
+        defer { fw.stop() }
+
+        guard let verURL = URL(string: "http://127.0.0.1:\(port)/api_version") else { return nil }
+        var verReq = URLRequest(url: verURL, timeoutInterval: 4)
+        verReq.setValue("digitalpaper.local:8080", forHTTPHeaderField: "Host")
+        guard let (_, verResp) = try? await session.data(for: verReq),
+              let httpVer = verResp as? HTTPURLResponse,
+              httpVer.statusCode == 200 else {
+            return nil
+        }
+
+        if let infoURL = URL(string: "http://127.0.0.1:\(port)/register/information") {
+            var infoReq = URLRequest(url: infoURL, timeoutInterval: 4)
+            infoReq.setValue("digitalpaper.local:8080", forHTTPHeaderField: "Host")
+            if let (data, resp) = try? await session.data(for: infoReq),
+               (resp as? HTTPURLResponse)?.statusCode == 200,
+               let parsed = try? JSONDecoder().decode(DPTRegisterInfo.self, from: data) {
+                return parsed
+            }
+        }
+
+        return DPTRegisterInfo(deviceColor: nil, modelName: target.productName, serialNumber: target.usbSerialNumber, skuCode: nil)
+    }
+
     /// Establishes local forwarders to the target endpoint, verifies `/api_version`, and authenticates with RSA-SHA256.
-    public func connect(to target: DPTConnectionEndpoint, customCredentialDir: String? = nil) async throws -> DPTRegisterInfo {
+    /// Throws `DPTClientError.pairingRequired` if the device is reachable on `:8080` but unpaired / rejected on `:8443`.
+    public func connect(
+        to target: DPTConnectionEndpoint,
+        explicitCredentials: DPTCredentials? = nil,
+        customCredentialDir: String? = nil
+    ) async throws -> DPTRegisterInfo {
         disconnect()
 
         let httpFw = LocalPortForwarder(remoteHost: target.host, remotePort: Self.deviceHTTPPort, bsdInterface: target.bsdInterface)
@@ -86,7 +126,7 @@ public actor DPTClient {
         self.endpoint = target
 
         do {
-            // Verify HTTP reachability & fetch serial number info
+            // 1. Verify HTTP :8080 reachability first
             _ = try await getApiVersion()
             let regInfo = (try? await getRegisterInfo()) ?? DPTRegisterInfo(
                 deviceColor: nil,
@@ -95,12 +135,22 @@ public actor DPTClient {
                 skuCode: nil
             )
 
+            // 2. Locate credentials
             let serialHint = regInfo.serialNumber ?? target.usbSerialNumber
-            guard let cred = DPTAuthStore.bestCredentials(matchingSerial: serialHint, customDirectory: customCredentialDir) else {
-                throw DPTAuthError.credentialsNotFound
+            guard let cred = explicitCredentials ?? DPTAuthStore.bestCredentials(matchingSerial: serialHint, customDirectory: customCredentialDir) else {
+                disconnect()
+                throw DPTClientError.pairingRequired(endpoint: target, info: regInfo)
             }
+
+            // 3. Authenticate over HTTPS :8443
             self.credentials = cred
-            try await authenticate(with: cred)
+            do {
+                try await authenticate(with: cred)
+            } catch {
+                disconnect()
+                throw DPTClientError.pairingRequired(endpoint: target, info: regInfo)
+            }
+
             return regInfo
         } catch {
             disconnect()
@@ -147,7 +197,20 @@ public actor DPTClient {
         }
     }
 
-    // MARK: - Device & Viewer Control APIs
+    // MARK: - Device Initialization & System Settings
+
+    /// Completes initial setup (`initialized_flag = "initialized"` + clock sync) so even a brand-new or factory-reset DPT
+    /// exits the "Connect to Digital Paper App" screen without needing the official app or touch screen.
+    public func ensureInitializedAndSyncClock() async throws {
+        try? await syncDateTime()
+        if let (data, _) = try? await checkedRequest(useHTTPS: true, method: "GET", path: "/system/configs/initialized_flag"),
+           let current = try? JSONDecoder().decode(DPTCommonValue.self, from: data),
+           current.value == "initialized" {
+            return
+        }
+        let body = try JSONEncoder().encode(DPTCommonValue(value: "initialized"))
+        _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: "/system/configs/initialized_flag", body: body)
+    }
 
     public func getApiVersion() async throws -> String {
         let (data, _) = try await checkedRequest(useHTTPS: false, method: "GET", path: "/api_version")
@@ -191,6 +254,16 @@ public actor DPTClient {
         _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: "/system/configs/timeout_to_standby", body: body)
     }
 
+    public func getOwner() async throws -> String {
+        let (data, _) = try await checkedRequest(useHTTPS: true, method: "GET", path: "/system/configs/owner")
+        return try JSONDecoder().decode(DPTCommonValue.self, from: data).value
+    }
+
+    public func setOwner(_ owner: String) async throws {
+        let body = try JSONEncoder().encode(DPTCommonValue(value: owner))
+        _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: "/system/configs/owner", body: body)
+    }
+
     public func syncDateTime() async throws {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
@@ -199,7 +272,78 @@ public actor DPTClient {
         _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: "/system/configs/datetime", body: body)
     }
 
-    /// Queries the currently open document(s), page numbers, orientation, and view mode on the E-Ink screen.
+    // MARK: - Standalone Wi-Fi Management APIs
+
+    public func getWifiEnabled() async throws -> Bool {
+        let (data, _) = try await checkedRequest(useHTTPS: true, method: "GET", path: "/system/configs/wifi")
+        let val = try JSONDecoder().decode(DPTCommonValue.self, from: data).value
+        return val.lowercased() == "on"
+    }
+
+    public func setWifiEnabled(_ enabled: Bool) async throws {
+        let body = try JSONEncoder().encode(DPTCommonValue(value: enabled ? "on" : "off"))
+        _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: "/system/configs/wifi", body: body)
+    }
+
+    public func getWifiState() async throws -> DPTWifiState {
+        let (data, _) = try await checkedRequest(useHTTPS: true, method: "GET", path: "/system/status/wifi_state")
+        return try JSONDecoder().decode(DPTWifiState.self, from: data)
+    }
+
+    public func listRegisteredWifiAPs() async throws -> [DPTWifiAccessPoint] {
+        let (data, _) = try await checkedRequest(useHTTPS: true, method: "GET", path: "/system/configs/wifi_accesspoints")
+        return try JSONDecoder().decode(DPTWifiAPListResponse.self, from: data).aplist ?? []
+    }
+
+    public func scanWifiAPs() async throws -> [DPTWifiAccessPoint] {
+        let (data, _) = try await checkedRequest(
+            useHTTPS: true,
+            method: "POST",
+            path: "/system/controls/wifi_accesspoints/scan",
+            timeout: 30
+        )
+        return try JSONDecoder().decode(DPTWifiAPListResponse.self, from: data).aplist ?? []
+    }
+
+    public func registerWifiAP(ssid: String, security: String, password: String) async throws {
+        let b64SSID = (ssid.data(using: .utf8) ?? Data()).base64EncodedString()
+        var payload: [String: String] = [
+            "ssid": b64SSID,
+            "security": security,
+            "dhcp": "true",
+            "static_address": "",
+            "gateway": "",
+            "network_mask": "",
+            "dns1": "",
+            "dns2": "",
+            "proxy": "false"
+        ]
+        if security != "nonsec" {
+            payload["passwd"] = password
+        }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        _ = try await checkedRequest(
+            useHTTPS: true,
+            method: "PUT",
+            path: "/system/controls/wifi_accesspoints/register",
+            body: body,
+            timeout: 25
+        )
+    }
+
+    public func deleteWifiAP(ssid: String, security: String) async throws {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/")
+        let encodedSSID = ssid.addingPercentEncoding(withAllowedCharacters: allowed) ?? ssid
+        _ = try await checkedRequest(
+            useHTTPS: true,
+            method: "DELETE",
+            path: "/system/configs/wifi_accesspoints/\(encodedSSID)/\(security)"
+        )
+    }
+
+    // MARK: - Viewer & Document APIs
+
     public func getCurrentViewing() async throws -> DPTCurrentViewingResponse {
         let (data, _) = try await checkedRequest(useHTTPS: true, method: "GET", path: "/viewer/status/current_viewing")
         if data.isEmpty {
@@ -208,7 +352,6 @@ public actor DPTClient {
         return try JSONDecoder().decode(DPTCurrentViewingResponse.self, from: data)
     }
 
-    /// Opens a document on the Sony Digital Paper (or turns an already-open document to `page`).
     public func openDocument(documentId: String, page: Int? = nil) async throws {
         var payload: [String: String] = ["document_id": documentId]
         if let page {
@@ -224,7 +367,15 @@ public actor DPTClient {
         return decoded.entryList ?? []
     }
 
-    /// Captures a fast JPEG frame of the current E-Ink screen (`GET /system/controls/screen_shot2?query=jpeg`).
+    public func createFolder(name: String, parentFolderId: String = "root") async throws -> String {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "folder_name": name,
+            "parent_folder_id": parentFolderId
+        ])
+        let (data, _) = try await checkedRequest(useHTTPS: true, method: "POST", path: "/folders2", body: body)
+        return try JSONDecoder().decode(DPTCreateFolderResponse.self, from: data).folderId
+    }
+
     public func takeScreenshotJPEG() async throws -> Data {
         let (data, _) = try await checkedRequest(
             useHTTPS: true,
@@ -235,7 +386,6 @@ public actor DPTClient {
         return data
     }
 
-    /// Captures a full lossless 1650x2200 PNG screenshot (`GET /system/controls/screen_shot`).
     public func takeScreenshotPNG() async throws -> Data {
         let (data, _) = try await checkedRequest(
             useHTTPS: true,
@@ -264,7 +414,6 @@ public actor DPTClient {
         )
     }
 
-    /// Uploads a local PDF file into `Document/Received` (or root `Document` if needed) and returns the new `document_id`.
     public func uploadPDF(fileURL: URL) async throws -> String {
         let pdfData = try Data(contentsOf: fileURL)
         let entries = try await listAllEntries()
@@ -322,13 +471,8 @@ public actor DPTClient {
         }) {
             return received.entryId
         }
-        let body = try JSONSerialization.data(withJSONObject: [
-            "folder_name": "Received",
-            "parent_folder_id": "root"
-        ])
-        if let (data, _) = try? await checkedRequest(useHTTPS: true, method: "POST", path: "/folders2", body: body),
-           let created = try? JSONDecoder().decode(DPTCreateFolderResponse.self, from: data) {
-            return created.folderId
+        if let folderId = try? await createFolder(name: "Received", parentFolderId: "root") {
+            return folderId
         }
         return "root"
     }

@@ -4,7 +4,7 @@ public struct DPTApiVersionResponse: Codable, Sendable {
     public let value: String
 }
 
-public struct DPTRegisterInfo: Codable, Sendable {
+public struct DPTRegisterInfo: Codable, Sendable, Equatable {
     public let deviceColor: String?
     public let modelName: String?
     public let serialNumber: String?
@@ -15,6 +15,13 @@ public struct DPTRegisterInfo: Codable, Sendable {
         case modelName = "model_name"
         case serialNumber = "serial_number"
         case skuCode = "sku_code"
+    }
+
+    public init(deviceColor: String?, modelName: String?, serialNumber: String?, skuCode: String?) {
+        self.deviceColor = deviceColor
+        self.modelName = modelName
+        self.serialNumber = serialNumber
+        self.skuCode = skuCode
     }
 }
 
@@ -220,6 +227,78 @@ public struct DPTCreateFolderResponse: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case folderId = "folder_id"
+    }
+}
+
+// MARK: - Wi-Fi Models
+
+public struct DPTWifiState: Codable, Sendable, Equatable {
+    public let ssid: String?
+    public let security: String?
+    public let state: String?
+    public let frequencyBand: String?
+    public let rssiLevel: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ssid
+        case security
+        case state
+        case frequencyBand = "frequency_band"
+        case rssiLevel = "rssi_level"
+    }
+
+    public var decodedSSID: String {
+        DPTWifiAccessPoint.decodeBase64SSID(ssid ?? "")
+    }
+}
+
+public struct DPTWifiAPListResponse: Codable, Sendable {
+    public let aplist: [DPTWifiAccessPoint]?
+}
+
+public struct DPTWifiAccessPoint: Codable, Identifiable, Equatable, Sendable {
+    public var id: String { "\(decodedSSID)-\(security ?? "nonsec")" }
+
+    public let ssid: String
+    public let security: String?
+    public let state: String?
+    public let frequencyBand: String?
+    public let rssiLevel: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ssid
+        case security
+        case state
+        case frequencyBand = "frequency_band"
+        case rssiLevel = "rssi_level"
+    }
+
+    public var decodedSSID: String {
+        Self.decodeBase64SSID(ssid)
+    }
+
+    public var requiresPassword: Bool {
+        let sec = (security ?? "nonsec").lowercased()
+        return sec != "nonsec" && sec != "none" && !sec.isEmpty
+    }
+
+    public var securityLabel: String {
+        switch (security ?? "nonsec").lowercased() {
+        case "nonsec", "none", "": return "开放网络"
+        case "psk": return "WPA/WPA2-PSK"
+        case "eap": return "企业级 802.1X"
+        default: return security ?? ""
+        }
+    }
+
+    public static func decodeBase64SSID(_ raw: String) -> String {
+        guard !raw.isEmpty else { return "" }
+        if let data = Data(base64Encoded: raw),
+           let str = String(data: data, encoding: .utf8),
+           !str.isEmpty {
+            return str
+        }
+        return raw
     }
 }
 

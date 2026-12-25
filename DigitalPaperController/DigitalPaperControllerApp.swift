@@ -105,6 +105,18 @@ struct DigitalPaperControllerApp: App {
                     miniController?.toggle()
                 }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
+                Divider()
+                Button("配对新设备 / 重新配对...") {
+                    Task { await viewModel.openPairingWizard() }
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("电子纸 Wi-Fi 管理...") {
+                    viewModel.showWifiSheet = true
+                }
+                .disabled(!viewModel.isConnected)
+                Button("导出配对密钥备份 (.dptkey)...") {
+                    viewModel.exportKeyBackup()
+                }
             }
         }
     }
@@ -117,9 +129,11 @@ struct DigitalPaperControllerApp: App {
 
         Task.detached {
             do {
-                print("[SelfTest] 1. Checking credentials...")
-                let creds = DPTAuthStore.discoverAllCredentials()
-                print("[SelfTest] Found \(creds.count) credential workspace(s). Primary source: \(creds.first?.sourcePath ?? "none")")
+                print("[SelfTest] 1. Verifying standalone RSA-2048 keygen & signing...")
+                let (testPriv, testPub) = try DPTAuthStore.generateRSA2048KeyPair()
+                let testSig = try DPTAuthStore.signNonce("standalone-test-nonce", privateKeyPEM: testPriv)
+                assert(!testPub.isEmpty && !testSig.isEmpty)
+                print("[SelfTest] RSA-2048 keygen OK (pub=\(testPub.count)B, sig=\(testSig.count)B)")
 
                 print("[SelfTest] 2. Checking USB endpoints...")
                 _ = DPTUsbDiscovery.switchSerialDevicesToEthernetIfNeeded()
@@ -146,24 +160,24 @@ struct DigitalPaperControllerApp: App {
                     print("[SelfTest] Connected via Wi-Fi: model=\(info.modelName ?? "?"), serial=\(info.serialNumber ?? "?")")
                 }
 
+                let activeCred = await client.activeCredentials()
+                print("[SelfTest] 3. Active credential store: standalone=\(activeCred?.isStandaloneStore ?? false), path=\(activeCred?.sourcePath ?? "none")")
+
                 let bat = try await client.getBatteryStatus()
-                print("[SelfTest] 3. Battery: \(bat.level ?? "?")% (\(bat.status ?? "?"))")
+                print("[SelfTest] 4. Battery: \(bat.level ?? "?")% (\(bat.status ?? "?"))")
 
                 let viewing = try await client.getCurrentViewing()
                 if let first = viewing.views?.first {
-                    print("[SelfTest] 4. Current viewing: \(first.displayName) — page \(first.currentPageInt)/\(first.totalPageInt)")
+                    print("[SelfTest] 5. Current viewing: \(first.displayName) — page \(first.currentPageInt)/\(first.totalPageInt)")
                 } else {
-                    print("[SelfTest] 4. Current viewing: idle/home")
+                    print("[SelfTest] 5. Current viewing: idle/home")
                 }
 
                 let docs = try await client.listAllEntries()
-                print("[SelfTest] 5. Entries count: \(docs.count)")
-
-                let jpeg = try await client.takeScreenshotJPEG()
-                print("[SelfTest] 6. JPEG screenshot captured: \(jpeg.count) bytes")
+                print("[SelfTest] 6. Entries count: \(docs.count)")
 
                 await client.disconnect()
-                print("[SelfTest] ALL CHECKS PASSED!")
+                print("[SelfTest] ALL STANDALONE CHECKS PASSED!")
             } catch {
                 print("[SelfTest] FAILED: \(error.localizedDescription)")
                 exitCode = 1

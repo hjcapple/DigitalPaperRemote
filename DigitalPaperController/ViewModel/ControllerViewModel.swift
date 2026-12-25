@@ -8,7 +8,16 @@ public final class ControllerViewModel: ObservableObject {
     public enum ConnectionState: Equatable {
         case disconnected
         case connecting(String)
+        case needsPairing(DPTConnectionEndpoint, DPTRegisterInfo)
         case connected(DPTConnectionEndpoint)
+        case failed(String)
+    }
+
+    public enum PairingStage: Equatable {
+        case idle
+        case searchingDevice
+        case awaitingPIN(deviceTitle: String)
+        case submittingPIN
         case failed(String)
     }
 
@@ -23,9 +32,11 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var deviceModelName: String = "DPT-RP1"
     @Published public var firmwareVersion: String = ""
     @Published public var serialNumber: String = ""
+    @Published public var ownerName: String = ""
     @Published public var battery: DPTBatteryStatus?
     @Published public var storage: DPTStorageStatus?
     @Published public var standbyTimeout: DPTStandbyTimeout = .sixtyMinutes
+    @Published public var activeCredentialInfo: DPTCredentials?
 
     @Published public var viewingPanes: [DPTViewingPane] = []
     @Published public var selectedPaneIndex: Int = 0
@@ -46,6 +57,24 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var statusBanner: String = "准备连接索尼电子纸..."
     @Published public var lastActionLatencyMs: Int?
     @Published public var clickFlash: ClickFlashSide?
+
+    // MARK: - Standalone Pairing State
+
+    @Published public var showPairingSheet: Bool = false
+    @Published public var pairingStage: PairingStage = .idle
+    @Published public var pairingStatusMessage: String = "正在检测电子纸设备..."
+    @Published public var pairingPINInput: String = ""
+    @Published public var pairingErrorMessage: String?
+
+    // MARK: - Standalone Wi-Fi State
+
+    @Published public var showWifiSheet: Bool = false
+    @Published public var wifiEnabled: Bool = false
+    @Published public var wifiCurrentState: DPTWifiState?
+    @Published public var wifiAccessPoints: [DPTWifiAccessPoint] = []
+    @Published public var savedWifiSSIDs: Set<String> = []
+    @Published public var isScanningWifi: Bool = false
+    @Published public var wifiStatusMessage: String?
 
     // MARK: - User Preferences
 
@@ -81,6 +110,7 @@ public final class ControllerViewModel: ObservableObject {
     // MARK: - Private Runtime State
 
     private let client = DPTClient()
+    private var activePairingSession: DPTPendingPairingSession?
     private var pendingPageTarget: (docId: String, page: Int)?
     private var isDrainingPageTurns = false
     private var postTurnSyncTask: Task<Void, Never>?
@@ -142,71 +172,92 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
-    public func connectAutomatically() async {
-        if case .connecting = connectionState { return }
-        connectionState = .connecting("正在检测 USB / 网络上的索尼电子纸...")
-        statusBanner = "正在检测索尼电子纸连接..."
-
-        let credDir = customCredentialDir.isEmpty ? nil : customCredentialDir
-
-        // Step 1: Switch CDC-ACM serial mode -> CDC-ECM Ethernet mode if needed
+    /// Discovers candidate USB / Wi-Fi endpoints (handling CDC-ACM -> CDC-ECM USB switching and NDP warmup).
+    private func discoverCandidateEndpoints() async -> [DPTConnectionEndpoint] {
         let switched = await Task.detached(priority: .userInitiated) {
             DPTUsbDiscovery.switchSerialDevicesToEthernetIfNeeded()
         }.value
 
         if switched {
-            connectionState = .connecting("已发送 USB 网卡切换指令，等待接口就绪...")
             try? await Task.sleep(nanoseconds: 2_200_000_000)
         }
 
-        // Step 2: Try USB Ethernet endpoints first (lowest latency ~2ms)
         let usbEndpoints = await Task.detached(priority: .userInitiated) {
             DPTUsbDiscovery.discoverUSBEndpoints()
         }.value
 
+        var candidates: [DPTConnectionEndpoint] = []
         for ep in usbEndpoints {
-            connectionState = .connecting("正在通过 \(ep.displaySummary) 连接...")
-            if await tryConnectEndpoint(ep, credDir: credDir) {
-                return
-            }
-
-            // Warm up macOS NDP neighbor cache if cold, and also check any peer link-local IPv6
+            candidates.append(ep)
             if let iface = ep.bsdInterface {
                 let peers = await Task.detached(priority: .userInitiated) {
                     DPTUsbDiscovery.warmUpNDPAndListPeerIPv6(bsdInterface: iface)
                 }.value
-
-                if await tryConnectEndpoint(ep, credDir: credDir) {
-                    return
-                }
                 for peer in peers where peer != ep.host {
-                    let altEp = DPTConnectionEndpoint(
-                        transport: .usb,
-                        host: peer,
-                        bsdInterface: iface,
-                        usbSerialNumber: ep.usbSerialNumber,
-                        productName: ep.productName
+                    candidates.append(
+                        DPTConnectionEndpoint(
+                            transport: .usb,
+                            host: peer,
+                            bsdInterface: iface,
+                            usbSerialNumber: ep.usbSerialNumber,
+                            productName: ep.productName
+                        )
                     )
-                    if await tryConnectEndpoint(altEp, credDir: credDir) {
-                        return
-                    }
                 }
             }
         }
 
-        // Step 3: Fallback to Wi-Fi / Bonjour (`digitalpaper.local` or custom host)
         let hostTrimmed = wifiHostFallback.trimmingCharacters(in: .whitespacesAndNewlines)
         if !hostTrimmed.isEmpty {
-            let wifiEp = DPTConnectionEndpoint(
-                transport: .wifi,
-                host: hostTrimmed,
-                bsdInterface: nil,
-                usbSerialNumber: nil,
-                productName: "Digital Paper"
+            candidates.append(
+                DPTConnectionEndpoint(
+                    transport: .wifi,
+                    host: hostTrimmed,
+                    bsdInterface: nil,
+                    usbSerialNumber: nil,
+                    productName: "Digital Paper"
+                )
             )
-            connectionState = .connecting("未检测到 USB 网卡，尝试通过 \(hostTrimmed) 连接...")
-            if await tryConnectEndpoint(wifiEp, credDir: credDir) {
+        }
+
+        return candidates
+    }
+
+    public func connectAutomatically(explicitCredentials: DPTCredentials? = nil) async {
+        if showPairingSheet { return }
+        if case .connecting = connectionState { return }
+        connectionState = .connecting("正在检测 USB / 网络上的索尼电子纸...")
+        statusBanner = "正在检测索尼电子纸连接..."
+
+        let credDir = customCredentialDir.isEmpty ? nil : customCredentialDir
+        let candidates = await discoverCandidateEndpoints()
+
+        for ep in candidates {
+            connectionState = .connecting("正在通过 \(ep.displaySummary) 连接...")
+            do {
+                let regInfo = try await client.connect(
+                    to: ep,
+                    explicitCredentials: explicitCredentials,
+                    customCredentialDir: credDir
+                )
+                self.deviceModelName = regInfo.modelName ?? ep.productName
+                self.serialNumber = regInfo.serialNumber ?? ep.usbSerialNumber ?? ""
+                self.activeCredentialInfo = await client.activeCredentials()
+                self.connectionState = .connected(ep)
+                self.statusBanner = "已连接 \(self.deviceModelName) · \(ep.displaySummary)"
+
+                await refreshAllState(includeScreenshot: autoMirrorScreen)
                 return
+            } catch let DPTClientError.pairingRequired(targetEp, info) {
+                self.deviceModelName = info.modelName ?? targetEp.productName
+                self.serialNumber = info.serialNumber ?? targetEp.usbSerialNumber ?? ""
+                self.connectionState = .needsPairing(targetEp, info)
+                self.statusBanner = "检测到未配对的电子纸 \(self.deviceModelName)，请完成首次 PIN 码配对"
+                // Automatically launch standalone pairing wizard!
+                await openPairingWizard(preferredEndpoint: targetEp)
+                return
+            } catch {
+                continue
             }
         }
 
@@ -214,22 +265,9 @@ public final class ControllerViewModel: ObservableObject {
         statusBanner = "连接失败：请检查 USB 数据线，或按一下电子纸顶部的实体电源键唤醒设备。"
     }
 
-    private func tryConnectEndpoint(_ ep: DPTConnectionEndpoint, credDir: String?) async -> Bool {
-        do {
-            let regInfo = try await client.connect(to: ep, customCredentialDir: credDir)
-            self.deviceModelName = regInfo.modelName ?? ep.productName
-            self.serialNumber = regInfo.serialNumber ?? ep.usbSerialNumber ?? ""
-            self.connectionState = .connected(ep)
-            self.statusBanner = "已连接 \(self.deviceModelName) · \(ep.displaySummary)"
-
-            await refreshAllState(includeScreenshot: autoMirrorScreen)
-            return true
-        } catch {
-            return false
-        }
-    }
-
     private func periodicHealthCheck() async {
+        if showPairingSheet { return }
+
         switch connectionState {
         case .connected:
             let alive = await client.ping()
@@ -238,12 +276,9 @@ public final class ControllerViewModel: ObservableObject {
                 connectionState = .disconnected
                 statusBanner = "连接已断开，正在尝试自动重连..."
                 await connectAutomatically()
-            } else {
-                // Lightweight sync of battery & current viewing when idle
-                if !isDrainingPageTurns && pendingPageTarget == nil {
-                    await refreshDeviceMetadata()
-                    await syncCurrentViewingIfIdle()
-                }
+            } else if !isDrainingPageTurns && pendingPageTarget == nil {
+                await refreshDeviceMetadata()
+                await syncCurrentViewingIfIdle()
             }
         case .disconnected, .failed:
             let usbFound = await Task.detached(priority: .utility) {
@@ -255,8 +290,266 @@ public final class ControllerViewModel: ObservableObject {
             if usbFound {
                 await connectAutomatically()
             }
-        case .connecting:
+        case .connecting, .needsPairing:
             break
+        }
+    }
+
+    // MARK: - Standalone PIN Pairing Flow (100% Independent of Official App)
+
+    public func openPairingWizard(preferredEndpoint: DPTConnectionEndpoint? = nil) async {
+        pairingPINInput = ""
+        pairingErrorMessage = nil
+        showPairingSheet = true
+        await beginStandalonePairing(preferredEndpoint: preferredEndpoint)
+    }
+
+    public func beginStandalonePairing(preferredEndpoint: DPTConnectionEndpoint? = nil) async {
+        if let existing = activePairingSession {
+            await DPTPairingService.cancelPairing(session: existing)
+            activePairingSession = nil
+        }
+
+        pairingStage = .searchingDevice
+        pairingStatusMessage = "正在检测电子纸并发起 PIN 码配对请求..."
+        pairingErrorMessage = nil
+
+        var targets: [DPTConnectionEndpoint] = []
+        if let preferredEndpoint {
+            targets.append(preferredEndpoint)
+        }
+        let discovered = await discoverCandidateEndpoints()
+        for ep in discovered where !targets.contains(ep) {
+            targets.append(ep)
+        }
+
+        for ep in targets {
+            if await client.probeEndpoint(ep) != nil {
+                do {
+                    let session = try await DPTPairingService.beginPairing(endpoint: ep)
+                    self.activePairingSession = session
+                    let model = session.deviceInfo.modelName ?? ep.productName
+                    let sn = session.deviceInfo.serialNumber ?? ep.usbSerialNumber ?? ""
+                    let title = sn.isEmpty ? model : "\(model) (序列号 \(sn))"
+                    self.pairingStage = .awaitingPIN(deviceTitle: title)
+                    return
+                } catch {
+                    self.pairingStage = .failed(error.localizedDescription)
+                    return
+                }
+            }
+        }
+
+        self.pairingStage = .failed("未检测到可配对的电子纸设备。请检查 USB 数据线已插好，且电子纸处于开机状态。")
+    }
+
+    public func submitPairingPIN() async {
+        guard let session = activePairingSession else { return }
+        let pin = pairingPINInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !pin.isEmpty else { return }
+
+        let savedTitle: String
+        if case .awaitingPIN(let title) = pairingStage {
+            savedTitle = title
+        } else {
+            savedTitle = session.deviceInfo.modelName ?? "DPT-RP1"
+        }
+
+        pairingStage = .submittingPIN
+        pairingErrorMessage = nil
+
+        do {
+            let newCred = try await DPTPairingService.completePairing(session: session, pin: pin)
+            self.activePairingSession = nil
+            self.customCredentialDir = ""
+            self.showPairingSheet = false
+            self.pairingStage = .idle
+            self.statusBanner = "独立配对成功！正在连接并初始化电子纸..."
+
+            // Connect with the newly registered RSA-2048 credentials & ensure initial setup flag is set
+            await connectAutomatically(explicitCredentials: newCred)
+            if isConnected {
+                try? await client.ensureInitializedAndSyncClock()
+                await refreshAllState(includeScreenshot: autoMirrorScreen)
+                self.statusBanner = "已完成独立配对与初始化，密钥已安全保存在本应用独立库中"
+            }
+        } catch let err as DPTPairingError {
+            if case .wrongPIN = err {
+                // Re-trigger PIN handshake cleanly so the user can enter a fresh PIN
+                await beginStandalonePairing(preferredEndpoint: session.endpoint)
+                if case .awaitingPIN = pairingStage {
+                    pairingErrorMessage = err.localizedDescription
+                } else {
+                    pairingStage = .awaitingPIN(deviceTitle: savedTitle)
+                    pairingErrorMessage = err.localizedDescription
+                }
+                pairingPINInput = ""
+            } else {
+                pairingStage = .failed(err.localizedDescription)
+            }
+        } catch {
+            pairingStage = .failed(error.localizedDescription)
+        }
+    }
+
+    public func cancelStandalonePairing() async {
+        if let session = activePairingSession {
+            await DPTPairingService.cancelPairing(session: session)
+            activePairingSession = nil
+        }
+        showPairingSheet = false
+        pairingStage = .idle
+    }
+
+    // MARK: - Standalone Key Backup Export & Import
+
+    public func exportKeyBackup() {
+        let cred = activeCredentialInfo ?? DPTAuthStore.bestCredentials(matchingSerial: serialNumber.isEmpty ? nil : serialNumber)
+        guard let cred else {
+            statusBanner = "当前没有可导出的配对密钥"
+            return
+        }
+
+        let panel = NSSavePanel()
+        panel.title = "导出电子纸配对密钥备份（可用于换电脑或屏幕全黑时免配对恢复）"
+        let snSuffix = cred.workspaceSerial ?? (serialNumber.isEmpty ? "backup" : serialNumber)
+        panel.nameFieldStringValue = "DigitalPaper_\(snSuffix).dptkey"
+        panel.allowedContentTypes = [.json, .data]
+        panel.allowsOtherFileTypes = true
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try DPTAuthStore.exportBackupBundle(cred, to: url)
+            statusBanner = "已导出配对密钥备份至 \(url.lastPathComponent)"
+        } catch {
+            statusBanner = "导出密钥备份失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func importKeyBackup() {
+        let panel = NSOpenPanel()
+        panel.title = "选择之前导出的 .dptkey 备份文件，或包含 deviceid.dat + privatekey.dat 的目录"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let imported = try DPTAuthStore.importBackup(from: url)
+            self.activeCredentialInfo = imported
+            self.customCredentialDir = ""
+            if showPairingSheet {
+                Task { await cancelStandalonePairing() }
+            }
+            statusBanner = "已导入密钥到独立密钥库，正在连接电子纸..."
+            Task {
+                await connectAutomatically(explicitCredentials: imported)
+            }
+        } catch {
+            if showPairingSheet {
+                pairingErrorMessage = error.localizedDescription
+            }
+            statusBanner = "导入密钥失败: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Standalone Wi-Fi Management
+
+    public func loadWifiOverview() async {
+        guard isConnected else { return }
+        wifiStatusMessage = nil
+        do {
+            let enabled = try await client.getWifiEnabled()
+            self.wifiEnabled = enabled
+            if enabled {
+                await scanAndRefreshWifi()
+            } else {
+                self.wifiCurrentState = nil
+                self.wifiAccessPoints = []
+            }
+        } catch {
+            wifiStatusMessage = "读取 Wi-Fi 状态失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func toggleDeviceWifi(enabled: Bool) async {
+        guard isConnected else { return }
+        wifiEnabled = enabled
+        wifiStatusMessage = enabled ? "正在开启电子纸 Wi-Fi..." : "正在关闭电子纸 Wi-Fi..."
+        do {
+            try await client.setWifiEnabled(enabled)
+            if enabled {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                await scanAndRefreshWifi()
+            } else {
+                wifiCurrentState = nil
+                wifiAccessPoints = []
+                wifiStatusMessage = "已关闭电子纸 Wi-Fi"
+            }
+        } catch {
+            wifiStatusMessage = "切换 Wi-Fi 失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func scanAndRefreshWifi() async {
+        guard isConnected, wifiEnabled else { return }
+        isScanningWifi = true
+        defer { isScanningWifi = false }
+
+        if let cur = try? await client.getWifiState() {
+            self.wifiCurrentState = cur
+        }
+        let saved = (try? await client.listRegisteredWifiAPs()) ?? []
+        self.savedWifiSSIDs = Set(saved.map { $0.decodedSSID })
+
+        do {
+            let scanned = try await client.scanWifiAPs()
+            // Merge saved + scanned deduplicated by SSID
+            var seen = Set<String>()
+            var merged: [DPTWifiAccessPoint] = []
+            for ap in scanned + saved {
+                let key = ap.decodedSSID
+                guard !key.isEmpty, !seen.contains(key) else { continue }
+                seen.insert(key)
+                merged.append(ap)
+            }
+            self.wifiAccessPoints = merged
+            self.wifiStatusMessage = "扫描完成，共发现 \(merged.count) 个网络"
+        } catch {
+            self.wifiAccessPoints = saved
+            self.wifiStatusMessage = "扫描热点失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func connectDeviceToWifi(ssid: String, security: String, password: String) async {
+        let cleanSSID = ssid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isConnected, !cleanSSID.isEmpty else { return }
+        isScanningWifi = true
+        defer { isScanningWifi = false }
+
+        wifiStatusMessage = "正在让电子纸连接 Wi-Fi「\(cleanSSID)」..."
+        do {
+            try await client.registerWifiAP(ssid: cleanSSID, security: security, password: password)
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if let cur = try? await client.getWifiState() {
+                self.wifiCurrentState = cur
+            }
+            let saved = (try? await client.listRegisteredWifiAPs()) ?? []
+            self.savedWifiSSIDs = Set(saved.map { $0.decodedSSID })
+            wifiStatusMessage = "已提交 Wi-Fi「\(cleanSSID)」连接配置"
+        } catch {
+            wifiStatusMessage = "配置 Wi-Fi 失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func removeSavedWifi(ap: DPTWifiAccessPoint) async {
+        guard isConnected else { return }
+        do {
+            try await client.deleteWifiAP(ssid: ap.decodedSSID, security: ap.security ?? "psk")
+            wifiStatusMessage = "已删除保存的网络「\(ap.decodedSSID)」"
+            await scanAndRefreshWifi()
+        } catch {
+            wifiStatusMessage = "删除失败: \(error.localizedDescription)"
         }
     }
 
@@ -292,6 +585,10 @@ public final class ControllerViewModel: ObservableObject {
            let parsed = DPTStandbyTimeout(rawValue: timeoutRaw) {
             self.standbyTimeout = parsed
         }
+        if let owner = try? await client.getOwner() {
+            self.ownerName = owner
+        }
+        self.activeCredentialInfo = await client.activeCredentials()
     }
 
     public func syncCurrentViewingIfIdle() async {
@@ -306,7 +603,6 @@ public final class ControllerViewModel: ObservableObject {
         self.viewingPanes = panes
 
         if panes.isEmpty {
-            // Keep previously active document if user wants to re-open it, or mark idle if none
             if activeDocumentId == nil {
                 activeDocumentTitle = "当前电子纸停留在主界面 / 列表（请从左侧点击一本书打开）"
             }
@@ -357,7 +653,6 @@ public final class ControllerViewModel: ObservableObject {
 
     // MARK: - Mouse & Keyboard Page Turning
 
-    /// Left-click on the interactive canvas: left 36% vs right 64% (or flipped in right-to-left manga mode).
     public func handleCanvasLeftClick(normalizedX: Double) {
         let clampedX = min(max(0.0, normalizedX), 1.0)
         switch readingDirection {
@@ -380,7 +675,6 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
-    /// Right-click anywhere on the interactive canvas turns to the previous page (convenient one-spot mouse operation).
     public func handleCanvasRightClick() {
         let prevVisualSide: ClickFlashSide = (readingDirection == .leftToRight) ? .left : .right
         triggerFlash(prevVisualSide)
@@ -438,7 +732,6 @@ public final class ControllerViewModel: ObservableObject {
             return
         }
 
-        // If no active document is cached yet, try picking most recently read document or ask user
         guard let docId = activeDocumentId else {
             if let mostRecent = filteredDocuments.first {
                 Task {
@@ -619,11 +912,22 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
-    public func syncDeviceClock() async {
+    public func updateDeviceOwner(_ newOwner: String) async {
         guard isConnected else { return }
         do {
-            try await client.syncDateTime()
-            statusBanner = "已将电子纸系统时间与 Mac 同步"
+            try await client.setOwner(newOwner)
+            self.ownerName = newOwner
+            statusBanner = "已更新电子纸机主名称"
+        } catch {
+            statusBanner = "修改机主名称失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func syncDeviceClockAndInitFlag() async {
+        guard isConnected else { return }
+        do {
+            try await client.ensureInitializedAndSyncClock()
+            statusBanner = "已同步电子纸系统时间并确认初始化激活状态"
         } catch {
             statusBanner = "时间同步失败: \(error.localizedDescription)"
         }
@@ -654,20 +958,6 @@ public final class ControllerViewModel: ObservableObject {
             } catch {
                 statusBanner = "截图保存失败: \(error.localizedDescription)"
             }
-        }
-    }
-
-    public func chooseCredentialFolder() {
-        let panel = NSOpenPanel()
-        panel.title = "选择包含 deviceid.dat 和 privatekey.dat 的目录"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = DPTAuthStore.officialAppSupportDirectory
-
-        if panel.runModal() == .OK, let url = panel.url {
-            customCredentialDir = url.path
-            Task { await connectAutomatically() }
         }
     }
 }
