@@ -1,0 +1,12 @@
+# SwiftPM & Xcode build artifacts
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+
+# Packaged macOS application bundle
+*.app/
+
+# macOS system metadata
+.DS_Store
+._*

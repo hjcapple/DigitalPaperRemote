@@ -1,0 +1,258 @@
+import Foundation
+
+public struct DPTApiVersionResponse: Codable, Sendable {
+    public let value: String
+}
+
+public struct DPTRegisterInfo: Codable, Sendable {
+    public let deviceColor: String?
+    public let modelName: String?
+    public let serialNumber: String?
+    public let skuCode: String?
+
+    enum CodingKeys: String, CodingKey {
+        case deviceColor = "device_color"
+        case modelName = "model_name"
+        case serialNumber = "serial_number"
+        case skuCode = "sku_code"
+    }
+}
+
+public struct DPTNonceResponse: Codable, Sendable {
+    public let nonce: String
+}
+
+public struct DPTFirmwareVersion: Codable, Sendable {
+    public let modelName: String?
+    public let value: String
+
+    enum CodingKeys: String, CodingKey {
+        case modelName = "model_name"
+        case value
+    }
+}
+
+public struct DPTBatteryStatus: Codable, Sendable {
+    public let level: String?
+    public let iconType: String?
+    public let status: String?
+    public let health: String?
+    public let plugged: String?
+    public let pen: String?
+
+    enum CodingKeys: String, CodingKey {
+        case level
+        case iconType = "icon_type"
+        case status
+        case health
+        case plugged
+        case pen
+    }
+
+    public var levelInt: Int? {
+        guard let level else { return nil }
+        return Int(level)
+    }
+
+    public var isCharging: Bool {
+        status == "charging" || iconType == "charging" || (plugged != nil && plugged != "not_plugged")
+    }
+}
+
+public struct DPTStorageStatus: Codable, Sendable {
+    public let available: String?
+    public let capacity: String?
+
+    public var availableBytes: Int64? {
+        available.flatMap { Int64($0) }
+    }
+
+    public var capacityBytes: Int64? {
+        capacity.flatMap { Int64($0) }
+    }
+}
+
+public struct DPTCommonValue: Codable, Sendable {
+    public let value: String
+
+    public init(value: String) {
+        self.value = value
+    }
+}
+
+public struct DPTCurrentViewingResponse: Codable, Sendable {
+    public let orientation: String?
+    public let viewMode: String?
+    public let views: [DPTViewingPane]?
+
+    enum CodingKeys: String, CodingKey {
+        case orientation
+        case viewMode = "view_mode"
+        case views
+    }
+}
+
+public struct DPTViewingPane: Codable, Equatable, Sendable {
+    public let entryId: String
+    public let entryPath: String?
+    public let title: String?
+    public let totalPage: String?
+    public let currentPage: String?
+    public let position: String?
+    public let displayMode: String?
+    public let thumbnailCurrentPage: String?
+
+    enum CodingKeys: String, CodingKey {
+        case entryId = "entry_id"
+        case entryPath = "entry_path"
+        case title
+        case totalPage = "total_page"
+        case currentPage = "current_page"
+        case position
+        case displayMode = "display_mode"
+        case thumbnailCurrentPage = "thumbnail_current_page"
+    }
+
+    public var currentPageInt: Int {
+        max(1, Int(currentPage ?? "1") ?? 1)
+    }
+
+    public var totalPageInt: Int {
+        max(1, Int(totalPage ?? "1") ?? 1)
+    }
+
+    public var displayName: String {
+        if let path = entryPath, !path.isEmpty {
+            return (path as NSString).lastPathComponent
+        }
+        if let title, !title.isEmpty {
+            return title
+        }
+        return entryId
+    }
+}
+
+public struct DPTDocumentListResponse: Codable, Sendable {
+    public let count: Int?
+    public let entryList: [DPTEntry]?
+
+    enum CodingKeys: String, CodingKey {
+        case count
+        case entryList = "entry_list"
+    }
+}
+
+public struct DPTEntry: Codable, Identifiable, Equatable, Sendable {
+    public var id: String { entryId }
+
+    public let entryId: String
+    public let entryName: String
+    public let entryPath: String
+    public let entryType: String
+    public let createdDate: String?
+    public let modifiedDate: String?
+    public let readingDate: String?
+    public let mimeType: String?
+    public let fileSize: String?
+    public let documentType: String?
+    public let author: String?
+    public let title: String?
+    public let totalPage: String?
+    public let currentPage: String?
+    public let parentFolderId: String?
+    public let isNew: String?
+
+    enum CodingKeys: String, CodingKey {
+        case entryId = "entry_id"
+        case entryName = "entry_name"
+        case entryPath = "entry_path"
+        case entryType = "entry_type"
+        case createdDate = "created_date"
+        case modifiedDate = "modified_date"
+        case readingDate = "reading_date"
+        case mimeType = "mime_type"
+        case fileSize = "file_size"
+        case documentType = "document_type"
+        case author
+        case title
+        case totalPage = "total_page"
+        case currentPage = "current_page"
+        case parentFolderId = "parent_folder_id"
+        case isNew = "is_new"
+    }
+
+    public var isDocument: Bool {
+        entryType == "document"
+    }
+
+    public var isFolder: Bool {
+        entryType == "folder"
+    }
+
+    public var currentPageInt: Int {
+        max(1, Int(currentPage ?? "1") ?? 1)
+    }
+
+    public var totalPageInt: Int {
+        max(1, Int(totalPage ?? "1") ?? 1)
+    }
+
+    public var fileSizeBytes: Int64 {
+        Int64(fileSize ?? "0") ?? 0
+    }
+
+    public var folderDisplayPath: String {
+        let dir = (entryPath as NSString).deletingLastPathComponent
+        return dir.isEmpty ? "Document" : dir
+    }
+}
+
+public struct DPTCreateDocumentResponse: Codable, Sendable {
+    public let documentId: String
+
+    enum CodingKeys: String, CodingKey {
+        case documentId = "document_id"
+    }
+}
+
+public struct DPTCreateFolderResponse: Codable, Sendable {
+    public let folderId: String
+
+    enum CodingKeys: String, CodingKey {
+        case folderId = "folder_id"
+    }
+}
+
+public enum DPTStandbyTimeout: String, CaseIterable, Identifiable, Sendable {
+    case fiveMinutes = "5"
+    case tenMinutes = "10"
+    case thirtyMinutes = "30"
+    case sixtyMinutes = "60"
+    case never = "never"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .fiveMinutes: return "5 分钟"
+        case .tenMinutes: return "10 分钟"
+        case .thirtyMinutes: return "30 分钟"
+        case .sixtyMinutes: return "60 分钟"
+        case .never: return "从不休眠 (推荐插线阅读)"
+        }
+    }
+}
+
+public enum ReadingDirection: String, CaseIterable, Identifiable, Sendable {
+    case leftToRight = "ltr"
+    case rightToLeft = "rtl"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .leftToRight: return "常规 (点右下一页)"
+        case .rightToLeft: return "日漫/古籍 (点左下一页)"
+        }
+    }
+}
