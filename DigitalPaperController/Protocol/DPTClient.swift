@@ -48,6 +48,7 @@ public actor DPTClient {
     private var endpoint: DPTConnectionEndpoint?
     private var credentials: DPTCredentials?
     private var sessionCookie: String?
+    private var activeAuthTask: Task<Void, Error>?
 
     private var httpForwarder: LocalPortForwarder?
     private var httpsForwarder: LocalPortForwarder?
@@ -159,6 +160,24 @@ public actor DPTClient {
     }
 
     public func authenticate(with cred: DPTCredentials) async throws {
+        if let existingTask = activeAuthTask {
+            try await existingTask.value
+            return
+        }
+
+        let task = Task<Void, Error> {
+            defer { self.clearActiveAuthTask() }
+            try await self.performAuthentication(with: cred)
+        }
+        self.activeAuthTask = task
+        try await task.value
+    }
+
+    private func clearActiveAuthTask() {
+        self.activeAuthTask = nil
+    }
+
+    private func performAuthentication(with cred: DPTCredentials) async throws {
         let (nonceData, nonceResp) = try await rawRequest(
             useHTTPS: true,
             method: "GET",

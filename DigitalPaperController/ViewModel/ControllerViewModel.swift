@@ -136,6 +136,9 @@ public final class ControllerViewModel: ObservableObject {
     private var activePairingSession: DPTPendingPairingSession?
     private var pendingPageTarget: (docId: String, page: Int)?
     private var isDrainingPageTurns = false
+    private var isSyncingPostTurn = false
+    private var pageTurnGeneration: UInt64 = 0
+    private var lastScreenJPEGData: Data?
     private var postTurnSyncTask: Task<Void, Never>?
     private var monitorTask: Task<Void, Never>?
     private var flashClearTask: Task<Void, Never>?
@@ -358,7 +361,7 @@ public final class ControllerViewModel: ObservableObject {
                 connectionState = .disconnected
                 statusBanner = "连接已断开，正在尝试自动重连..."
                 await connectAutomatically()
-            } else if !isDrainingPageTurns && pendingPageTarget == nil {
+            } else if !isDrainingPageTurns && !isSyncingPostTurn && pendingPageTarget == nil {
                 await refreshDeviceMetadata()
                 await syncCurrentViewingIfIdle()
             }
@@ -675,7 +678,7 @@ public final class ControllerViewModel: ObservableObject {
 
     public func syncCurrentViewingIfIdle() async {
         guard isConnected else { return }
-        guard !isDrainingPageTurns, pendingPageTarget == nil else { return }
+        guard !isDrainingPageTurns, !isSyncingPostTurn, pendingPageTarget == nil else { return }
         guard let viewing = try? await client.getCurrentViewing() else { return }
 
         if let orient = viewing.orientation, !orient.isEmpty {
@@ -723,12 +726,15 @@ public final class ControllerViewModel: ObservableObject {
 
     public func refreshScreenImage() async {
         guard isConnected else { return }
+        let gen = pageTurnGeneration
         isRefreshingScreen = true
         defer { isRefreshingScreen = false }
 
         do {
             let jpegData = try await client.takeScreenshotJPEG()
+            guard gen == pageTurnGeneration else { return }
             if let img = NSImage(data: jpegData) {
+                self.lastScreenJPEGData = jpegData
                 self.screenImage = img
             }
         } catch {
@@ -830,6 +836,7 @@ public final class ControllerViewModel: ObservableObject {
 
         let bounded = min(max(1, target), max(1, totalPages))
         currentPage = bounded
+        pageTurnGeneration &+= 1
         statusBanner = "正在跳转第 \(bounded) / \(totalPages) 页..."
 
         pendingPageTarget = (docId: docId, page: bounded)
@@ -845,11 +852,14 @@ public final class ControllerViewModel: ObservableObject {
         isDrainingPageTurns = true
         defer { isDrainingPageTurns = false }
 
+        var lastDeliveredTarget: (docId: String, page: Int)?
+
         while let target = pendingPageTarget {
             pendingPageTarget = nil
             let t0 = Date()
             do {
                 try await client.openDocument(documentId: target.docId, page: target.page)
+                lastDeliveredTarget = target
                 let elapsed = Int(Date().timeIntervalSince(t0) * 1000)
                 self.lastActionLatencyMs = elapsed
                 self.statusBanner = "第 \(target.page) / \(totalPages) 页 · 指令已送达 (\(elapsed) ms)"
@@ -858,20 +868,114 @@ public final class ControllerViewModel: ObservableObject {
             }
         }
 
-        schedulePostTurnSync(delayMs: 430)
+        if let delivered = lastDeliveredTarget {
+            schedulePostTurnSync(
+                expectedDocId: delivered.docId,
+                expectedPage: delivered.page,
+                generation: pageTurnGeneration,
+                minimumRenderWindowMs: 760
+            )
+        }
     }
 
-    private func schedulePostTurnSync(delayMs: UInt64) {
+    /// Adaptive post-turn synchronization:
+    /// 1. Waits for `/viewer/status/current_viewing` to confirm the viewer entered `expectedPage`, AND ensures the E-Ink PDF renderer's
+    ///    minimum framebuffer commit window (`minimumRenderWindowMs`) has elapsed (`open2` returns 204 before rendering finishes).
+    /// 2. Compares the captured JPEG bytes against `lastScreenJPEGData` (the previous page's image) — if the device's SurfaceFlinger
+    ///    buffer still holds the old page, automatically retries until the new page's rendered frame arrives, then performs one quiet
+    ///    stability check so mid-transition frames never stick.
+    private func schedulePostTurnSync(
+        expectedDocId: String,
+        expectedPage: Int,
+        generation: UInt64,
+        minimumRenderWindowMs: UInt64
+    ) {
         postTurnSyncTask?.cancel()
-        postTurnSyncTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
-            guard let self, !Task.isCancelled else { return }
-            guard !self.isDrainingPageTurns, self.pendingPageTarget == nil else { return }
+        let baselineJPEG = self.lastScreenJPEGData
 
-            if self.autoMirrorScreen {
-                await self.refreshScreenImage()
+        postTurnSyncTask = Task { [weak self] in
+            guard let self else { return }
+            let syncStart = Date()
+            self.isSyncingPostTurn = true
+            defer {
+                if self.pageTurnGeneration == generation {
+                    self.isSyncingPostTurn = false
+                }
             }
-            await self.syncCurrentViewingIfIdle()
+
+            // Stage 1: Give DPT-RP1 viewer initial render time, then confirm `current_viewing` reached `expectedPage`
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            guard !Task.isCancelled, self.pageTurnGeneration == generation else { return }
+
+            for _ in 0..<8 {
+                guard !Task.isCancelled, self.pageTurnGeneration == generation else { return }
+                if let viewing = try? await self.client.getCurrentViewing(),
+                   let panes = viewing.views,
+                   let match = panes.first(where: { $0.entryId == expectedDocId }) ?? panes.first {
+                    if let orient = viewing.orientation, !orient.isEmpty {
+                        self.orientation = orient
+                    }
+                    self.viewingPanes = panes
+                    if match.currentPageInt == expectedPage {
+                        self.applyPaneState(match)
+                        break
+                    }
+                }
+                try? await Task.sleep(nanoseconds: 120_000_000)
+            }
+
+            guard !Task.isCancelled, self.pageTurnGeneration == generation else { return }
+
+            // Ensure minimum PDF framebuffer commit window has elapsed since `open2` finished
+            let elapsedMs = UInt64(max(0, Date().timeIntervalSince(syncStart) * 1000))
+            if elapsedMs < minimumRenderWindowMs {
+                let remainingNs = (minimumRenderWindowMs - elapsedMs) * 1_000_000
+                try? await Task.sleep(nanoseconds: remainingNs)
+            }
+
+            guard !Task.isCancelled, self.pageTurnGeneration == generation else { return }
+            guard self.autoMirrorScreen else { return }
+
+            // Stage 2: Capture JPEG and reject stale pre-render frame (`jpegData == baselineJPEG`)
+            self.isRefreshingScreen = true
+            var acceptedJPEG: Data?
+            for attempt in 0..<4 {
+                guard !Task.isCancelled, self.pageTurnGeneration == generation else {
+                    self.isRefreshingScreen = false
+                    return
+                }
+                if let jpegData = try? await self.client.takeScreenshotJPEG() {
+                    guard !Task.isCancelled, self.pageTurnGeneration == generation else {
+                        self.isRefreshingScreen = false
+                        return
+                    }
+                    let isUnchangedFromPreviousPage = (baselineJPEG != nil && jpegData == baselineJPEG)
+                    if !isUnchangedFromPreviousPage || attempt == 3 {
+                        if let img = NSImage(data: jpegData) {
+                            self.lastScreenJPEGData = jpegData
+                            self.screenImage = img
+                            acceptedJPEG = jpegData
+                        }
+                        break
+                    }
+                }
+                // Framebuffer still had the previous page; wait 350ms for PDF render commit and retry
+                try? await Task.sleep(nanoseconds: 350_000_000)
+            }
+            self.isRefreshingScreen = false
+
+            // Stage 3: One quiet settle check 450ms later in case a complex page was captured mid-draw
+            guard acceptedJPEG != nil, !Task.isCancelled, self.pageTurnGeneration == generation else { return }
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard !Task.isCancelled, self.pageTurnGeneration == generation, self.autoMirrorScreen else { return }
+            if let confirmJPEG = try? await self.client.takeScreenshotJPEG(),
+               !Task.isCancelled,
+               self.pageTurnGeneration == generation,
+               confirmJPEG != acceptedJPEG,
+               let img = NSImage(data: confirmJPEG) {
+                self.lastScreenJPEGData = confirmJPEG
+                self.screenImage = img
+            }
         }
     }
 
@@ -879,13 +983,18 @@ public final class ControllerViewModel: ObservableObject {
 
     public func openEntryOnDevice(_ entry: DPTEntry, atLastPage: Bool = true) async {
         guard isConnected, entry.isDocument else { return }
-        let page = atLastPage ? entry.currentPageInt : 1
+        let page = min(max(1, atLastPage ? entry.currentPageInt : 1), entry.totalPageInt)
+
+        pageTurnGeneration &+= 1
+        let gen = pageTurnGeneration
+        postTurnSyncTask?.cancel()
 
         activeDocumentId = entry.entryId
         activeDocumentTitle = entry.entryName
         activeDocumentPath = entry.entryPath
         totalPages = entry.totalPageInt
-        currentPage = min(max(1, page), totalPages)
+        currentPage = page
+        selectedSidebarEntryId = entry.entryId
         statusBanner = "正在电子纸上打开《\(entry.entryName)》第 \(currentPage) 页..."
 
         let t0 = Date()
@@ -894,7 +1003,12 @@ public final class ControllerViewModel: ObservableObject {
             let elapsed = Int(Date().timeIntervalSince(t0) * 1000)
             lastActionLatencyMs = elapsed
             statusBanner = "已在电子纸打开《\(entry.entryName)》第 \(currentPage) / \(totalPages) 页"
-            schedulePostTurnSync(delayMs: 650)
+            schedulePostTurnSync(
+                expectedDocId: entry.entryId,
+                expectedPage: currentPage,
+                generation: gen,
+                minimumRenderWindowMs: 950
+            )
         } catch {
             statusBanner = "打开文档失败: \(error.localizedDescription)"
         }
@@ -940,8 +1054,15 @@ public final class ControllerViewModel: ObservableObject {
             if let uploadedEntry = entries.first(where: { $0.entryId == docId }) {
                 await openEntryOnDevice(uploadedEntry, atLastPage: false)
             } else {
+                pageTurnGeneration &+= 1
+                let gen = pageTurnGeneration
                 try? await client.openDocument(documentId: docId, page: 1)
-                schedulePostTurnSync(delayMs: 700)
+                schedulePostTurnSync(
+                    expectedDocId: docId,
+                    expectedPage: 1,
+                    generation: gen,
+                    minimumRenderWindowMs: 1000
+                )
             }
         }
     }
