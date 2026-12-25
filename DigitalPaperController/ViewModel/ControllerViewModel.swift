@@ -26,6 +26,24 @@ public final class ControllerViewModel: ObservableObject {
         case right
     }
 
+    public enum LibrarySortOrder: String, CaseIterable, Identifiable {
+        case recentlyRead = "recent"
+        case nameAsc = "name"
+        case recentlyModified = "modified"
+        case pageCountDesc = "pages"
+
+        public var id: String { rawValue }
+
+        public var label: String {
+            switch self {
+            case .recentlyRead: return "按最近阅读"
+            case .nameAsc: return "按书名排序"
+            case .recentlyModified: return "按修改时间"
+            case .pageCountDesc: return "按总页数"
+            }
+        }
+    }
+
     // MARK: - Published UI State
 
     @Published public var connectionState: ConnectionState = .disconnected
@@ -50,6 +68,11 @@ public final class ControllerViewModel: ObservableObject {
 
     @Published public var entries: [DPTEntry] = []
     @Published public var searchQuery: String = ""
+    @Published public var selectedSidebarEntryId: String?
+    @Published public var focusPageJumpTrigger: Int = 0
+    @Published public var librarySortOrder: LibrarySortOrder = .recentlyRead {
+        didSet { UserDefaults.standard.set(librarySortOrder.rawValue, forKey: "dpt.librarySortOrder") }
+    }
 
     @Published public var screenImage: NSImage?
     @Published public var isRefreshingScreen: Bool = false
@@ -132,6 +155,8 @@ public final class ControllerViewModel: ObservableObject {
         self.scrollWheelTurnsPage = defaults.bool(forKey: "dpt.scrollWheelTurnsPage")
         self.wifiHostFallback = defaults.string(forKey: "dpt.wifiHostFallback") ?? "digitalpaper.local"
         self.customCredentialDir = defaults.string(forKey: "dpt.customCredentialDir") ?? ""
+        let sortRaw = defaults.string(forKey: "dpt.librarySortOrder") ?? LibrarySortOrder.recentlyRead.rawValue
+        self.librarySortOrder = LibrarySortOrder(rawValue: sortRaw) ?? .recentlyRead
     }
 
     public var isConnected: Bool {
@@ -139,13 +164,70 @@ public final class ControllerViewModel: ObservableObject {
         return false
     }
 
+    /// Clean title for the unified macOS window titlebar (like Apple Preview).
+    public var windowDisplayTitle: String {
+        guard activeDocumentId != nil else {
+            return isConnected ? deviceModelName : "Digital Paper"
+        }
+        var title = activeDocumentTitle
+        while title.lowercased().hasSuffix(".pdf.pdf") {
+            title = String(title.dropLast(4))
+        }
+        return title
+    }
+
+    /// Concise subtitle for the unified macOS window titlebar.
+    public var windowDisplaySubtitle: String {
+        if isBusyDocumentOp {
+            return statusBanner
+        }
+        switch connectionState {
+        case .connected(let ep):
+            var parts: [String] = []
+            if activeDocumentId != nil {
+                parts.append("第 \(currentPage) / \(totalPages) 页")
+            }
+            var devPart = "\(deviceModelName) (\(ep.transport.rawValue)"
+            if let lvl = battery?.levelInt {
+                devPart += " \(lvl)%\(battery?.isCharging == true ? "⚡" : "")"
+            }
+            devPart += ")"
+            parts.append(devPart)
+            if let ms = lastActionLatencyMs {
+                parts.append("\(ms) ms")
+            }
+            return parts.joined(separator: " · ")
+        case .connecting(let msg):
+            return msg
+        case .needsPairing:
+            return "设备尚未配对，请完成 PIN 码配对"
+        case .disconnected:
+            return "未连接设备"
+        case .failed:
+            return statusBanner
+        }
+    }
+
     public var filteredDocuments: [DPTEntry] {
         let docs = entries.filter { $0.isDocument }
         let sorted = docs.sorted { a, b in
-            let ra = a.readingDate ?? a.modifiedDate ?? a.createdDate ?? ""
-            let rb = b.readingDate ?? b.modifiedDate ?? b.createdDate ?? ""
-            if ra != rb { return ra > rb }
-            return a.entryPath.localizedStandardCompare(b.entryPath) == .orderedAscending
+            switch librarySortOrder {
+            case .recentlyRead:
+                let ra = a.readingDate ?? a.modifiedDate ?? a.createdDate ?? ""
+                let rb = b.readingDate ?? b.modifiedDate ?? b.createdDate ?? ""
+                if ra != rb { return ra > rb }
+                return a.entryName.localizedStandardCompare(b.entryName) == .orderedAscending
+            case .nameAsc:
+                return a.entryName.localizedStandardCompare(b.entryName) == .orderedAscending
+            case .recentlyModified:
+                let ma = a.modifiedDate ?? a.createdDate ?? ""
+                let mb = b.modifiedDate ?? b.createdDate ?? ""
+                if ma != mb { return ma > mb }
+                return a.entryName.localizedStandardCompare(b.entryName) == .orderedAscending
+            case .pageCountDesc:
+                if a.totalPageInt != b.totalPageInt { return a.totalPageInt > b.totalPageInt }
+                return a.entryName.localizedStandardCompare(b.entryName) == .orderedAscending
+            }
         }
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return sorted }
@@ -627,6 +709,9 @@ public final class ControllerViewModel: ObservableObject {
         activeDocumentPath = pane.entryPath ?? ""
         totalPages = pane.totalPageInt
         currentPage = min(max(1, pane.currentPageInt), totalPages)
+        if selectedSidebarEntryId == nil {
+            selectedSidebarEntryId = pane.entryId
+        }
     }
 
     public func refreshDocumentList() async {
@@ -859,6 +944,18 @@ public final class ControllerViewModel: ObservableObject {
                 schedulePostTurnSync(delayMs: 700)
             }
         }
+    }
+
+    public func requestFocusPageJump() {
+        focusPageJumpTrigger &+= 1
+    }
+
+    public func exportActiveDocumentToMac() {
+        guard let activeId = activeDocumentId,
+              let entry = entries.first(where: { $0.entryId == activeId }) else {
+            return
+        }
+        exportDocumentToMac(entry)
     }
 
     public func exportDocumentToMac(_ entry: DPTEntry) {

@@ -2,13 +2,53 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Unlocks AppKit's default 250pt `automaticMaximumThickness` cap on `NSSplitViewItem` sidebars
+/// so the user can freely drag the book library divider as wide as they want.
+private struct SidebarResizeUnlocker: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = SplitUnlockProbeView()
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? SplitUnlockProbeView)?.unlockSplitLimits()
+    }
+
+    private final class SplitUnlockProbeView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in
+                self?.unlockSplitLimits()
+            }
+        }
+
+        func unlockSplitLimits() {
+            guard let rootVC = window?.contentViewController else { return }
+            applyToSplitViewControllers(in: rootVC)
+        }
+
+        private func applyToSplitViewControllers(in vc: NSViewController) {
+            if let splitVC = vc as? NSSplitViewController, splitVC.splitViewItems.count >= 2 {
+                let sidebar = splitVC.splitViewItems[0]
+                let detail = splitVC.splitViewItems[1]
+                sidebar.minimumThickness = 210
+                sidebar.maximumThickness = 1800
+                sidebar.automaticMaximumThickness = 1800
+                detail.minimumThickness = 340
+            }
+            for child in vc.children {
+                applyToSplitViewControllers(in: child)
+            }
+        }
+    }
+}
+
 public struct MainWindowView: View {
     @ObservedObject var vm: ControllerViewModel
     let onToggleMiniRemote: () -> Void
 
     @State private var jumpPageInput: String = "1"
     @FocusState private var isPageInputFocused: Bool
-    @State private var showSettingsPopover: Bool = false
     @State private var entryPendingDeletion: DPTEntry?
 
     public init(vm: ControllerViewModel, onToggleMiniRemote: @escaping () -> Void) {
@@ -19,19 +59,29 @@ public struct MainWindowView: View {
     public var body: some View {
         NavigationSplitView {
             sidebarView
-                .navigationSplitViewColumnWidth(min: 250, ideal: 295, max: 380)
+                .navigationSplitViewColumnWidth(min: 210, ideal: 320, max: 1800)
+                .background(SidebarResizeUnlocker().frame(width: 0, height: 0))
         } detail: {
             VStack(spacing: 0) {
-                topHeaderBar
-                Divider()
                 InteractiveScreenView(vm: vm)
-                    .padding(12)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
                 Divider()
                 bottomControlBar
+            }
+            .navigationTitle(vm.windowDisplayTitle)
+            .navigationSubtitle(vm.windowDisplaySubtitle)
+            .toolbar {
+                detailToolbarContent
             }
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             handleDroppedProviders(providers)
+        }
+        .onChange(of: vm.focusPageJumpTrigger) { _, _ in
+            jumpPageInput = ""
+            isPageInputFocused = true
         }
         .sheet(isPresented: $vm.showPairingSheet) {
             PairingSheetView(vm: vm)
@@ -57,505 +107,69 @@ public struct MainWindowView: View {
         }
     }
 
-    // MARK: - Left Sidebar (Document Library & Upload)
+    // MARK: - Unified macOS Window Toolbar
 
-    private var sidebarView: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Label("设备书库 (\(vm.filteredDocuments.count))", systemImage: "books.vertical.fill")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    Task { await vm.refreshDocumentList() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-                .help("刷新电子纸文档列表")
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("搜索书名或路径...", text: $vm.searchQuery)
-                    .textFieldStyle(.plain)
-                if !vm.searchQuery.isEmpty {
-                    Button {
-                        vm.searchQuery = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+    @ToolbarContentBuilder
+    private var detailToolbarContent: some ToolbarContent {
+        if vm.viewingPanes.count > 1 {
+            ToolbarItem(placement: .principal) {
+                Picker("分屏目标", selection: Binding(
+                    get: { vm.selectedPaneIndex },
+                    set: { vm.selectViewingPane(at: $0) }
+                )) {
+                    ForEach(Array(vm.viewingPanes.enumerated()), id: \.offset) { idx, pane in
+                        Text(pane.position == "right" ? "右侧文档" : "左侧文档").tag(idx)
                     }
-                    .buttonStyle(.plain)
                 }
+                .pickerStyle(.segmented)
+                .frame(width: 150)
+                .help("电子纸当前处于双文档分屏模式，选择鼠标翻页要控制哪一侧")
             }
-            .padding(7)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
+        }
 
+        ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 vm.promptAndUploadPDF()
             } label: {
-                Label("上传 PDF 并立即在电子纸打开", systemImage: "square.and.arrow.up")
-                    .frame(maxWidth: .infinity)
+                Label("导入 PDF", systemImage: "plus.rectangle.on.folder")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.regular)
             .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 10)
-
-            Divider()
-
-            if vm.filteredDocuments.isEmpty {
-                VStack(spacing: 12) {
-                    Spacer()
-                    Image(systemName: "doc.richtext")
-                        .font(.system(size: 30))
-                        .foregroundStyle(.tertiary)
-                    Text(vm.isConnected ? "未找到匹配的 PDF 文档" : "连接或配对设备后将显示电子纸书库")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-
-                    if !vm.isConnected {
-                        HStack(spacing: 8) {
-                            Button("配对新设备...") {
-                                Task { await vm.openPairingWizard() }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-
-                            Button("导入密钥备份...") {
-                                vm.importKeyBackup()
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        }
-                    } else {
-                        Text("支持将 Mac 上的 PDF 直接拖入窗口上传并打开")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 16)
-                    }
-                    Spacer()
-                }
-            } else {
-                List(vm.filteredDocuments) { doc in
-                    documentRow(doc)
-                }
-                .listStyle(.inset)
-            }
-
-            Divider()
-            deviceFooterSummary
-        }
-    }
-
-    private func documentRow(_ doc: DPTEntry) -> some View {
-        let isCurrent = (doc.entryId == vm.activeDocumentId)
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .top, spacing: 6) {
-                Image(systemName: isCurrent ? "book.fill" : "doc.text")
-                    .foregroundStyle(isCurrent ? Color.accentColor : .secondary)
-                    .padding(.top, 2)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(doc.entryName)
-                        .font(.system(size: 13, weight: isCurrent ? .semibold : .regular))
-                        .foregroundStyle(isCurrent ? Color.accentColor : .primary)
-                        .lineLimit(2)
-
-                    HStack(spacing: 6) {
-                        Text("第 \(doc.currentPageInt)/\(doc.totalPageInt) 页")
-                            .font(.caption2.weight(.medium))
-                            .monospacedDigit()
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.primary.opacity(0.07), in: Capsule())
-
-                        Text(ByteCountFormatter.string(fromByteCount: doc.fileSizeBytes, countStyle: .file))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 4)
-            }
-
-            HStack(spacing: 8) {
-                Button {
-                    Task { await vm.openEntryOnDevice(doc, atLastPage: true) }
-                } label: {
-                    Text(isCurrent ? "正在阅读" : "在电子纸打开")
-                        .font(.caption)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-                .tint(isCurrent ? .accentColor : nil)
-
-                if doc.currentPageInt > 1 {
-                    Button("从第1页打开") {
-                        Task { await vm.openEntryOnDevice(doc, atLastPage: false) }
-                    }
-                    .buttonStyle(.borderless)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Menu {
-                    Button("在电子纸打开（上次阅读页 \(doc.currentPageInt)）") {
-                        Task { await vm.openEntryOnDevice(doc, atLastPage: true) }
-                    }
-                    Button("从第 1 页重新打开") {
-                        Task { await vm.openEntryOnDevice(doc, atLastPage: false) }
-                    }
-                    Divider()
-                    Button("导出 PDF 到 Mac（含手写笔记）...") {
-                        vm.exportDocumentToMac(doc)
-                    }
-                    Divider()
-                    Button("从电子纸删除...", role: .destructive) {
-                        entryPendingDeletion = doc
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundStyle(.secondary)
-                }
-                .menuStyle(.borderlessButton)
-                .frame(width: 22)
-            }
-        }
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) {
-            Task { await vm.openEntryOnDevice(doc, atLastPage: true) }
-        }
-    }
-
-    private var deviceFooterSummary: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(connectionDotColor)
-                    .frame(width: 9, height: 9)
-                Text(connectionTitle)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                Spacer()
-                if case .needsPairing = vm.connectionState {
-                    Button("立即配对") {
-                        Task { await vm.openPairingWizard() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.mini)
-                } else {
-                    Button("重连") {
-                        Task { await vm.connectAutomatically() }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-                }
-            }
-
-            HStack(spacing: 12) {
-                if let bat = vm.battery, let lvl = bat.levelInt {
-                    Label(
-                        "\(lvl)%\(bat.isCharging ? " 充电中" : "")",
-                        systemImage: bat.isCharging ? "battery.100.bolt" : "battery.75"
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                }
-                if let st = vm.storage, let avail = st.availableBytes, let cap = st.capacityBytes {
-                    Text("可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .padding(10)
-    }
-
-    // MARK: - Top Header Bar
-
-    private var topHeaderBar: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text(vm.activeDocumentTitle)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-
-                    if vm.viewingPanes.count > 1 {
-                        Picker("分屏控制", selection: Binding(
-                            get: { vm.selectedPaneIndex },
-                            set: { vm.selectViewingPane(at: $0) }
-                        )) {
-                            ForEach(Array(vm.viewingPanes.enumerated()), id: \.offset) { idx, pane in
-                                Text(pane.position == "right" ? "右侧文档" : "左侧文档").tag(idx)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 150)
-                    }
-                }
-
-                Text(vm.statusBanner)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer()
+            .help("上传 Mac 上的 PDF 到电子纸并立即打开 (⌘O)")
 
             Toggle(isOn: $vm.autoMirrorScreen) {
-                Label("同步画面", systemImage: vm.autoMirrorScreen ? "eye.fill" : "bolt.fill")
+                Label(
+                    vm.autoMirrorScreen ? "同步画面" : "纯触控板",
+                    systemImage: vm.autoMirrorScreen ? "eye.fill" : "hand.tap.fill"
+                )
             }
-            .toggleStyle(.button)
-            .help("开启：翻页后自动刷新电子纸画面到 Mac；关闭：纯触控板极速模式（不传图片，适合眼睛直接看电子纸实体屏）")
+            .help("开启：翻页后自动同步电子纸画面到 Mac；关闭：纯触控板极速模式（不传图片，适合直接看电子纸实体屏）")
 
             Button {
                 Task { await vm.refreshScreenImage() }
             } label: {
-                Label("刷新画面", systemImage: "arrow.triangle.2.circlepath.camera")
+                Label("刷新画面", systemImage: "arrow.clockwise")
             }
             .disabled(!vm.isConnected || vm.isRefreshingScreen)
-            .help("立即拉取一次当前电子纸屏幕画面")
+            .help("立即刷新一次电子纸屏幕画面 (⌘R)")
 
             Button {
                 vm.saveHighResScreenshotPNG()
             } label: {
-                Label("保存高清截图", systemImage: "camera.aperture")
+                Label("保存截图", systemImage: "camera")
             }
             .disabled(!vm.isConnected)
-            .help("保存 1650×2200 无损 PNG 截图到 Mac")
-
-            Button {
-                vm.showWifiSheet = true
-            } label: {
-                Label("Wi-Fi", systemImage: "wifi")
-            }
-            .disabled(!vm.isConnected)
-            .help("免触屏管理电子纸的 Wi-Fi 开关与无线热点配置")
+            .help("保存 1650×2200 无损 PNG 截图到 Mac (⇧⌘S)")
 
             Button {
                 onToggleMiniRemote()
             } label: {
                 Label("迷你悬浮窗", systemImage: "pip.enter")
             }
-            .help("打开置顶悬浮小遥控器（点击翻页时不会抢走笔记/编辑器窗口焦点！）")
+            .help("打开置顶迷你翻页悬浮窗，边写笔记边点鼠标翻页且不抢键盘焦点 (⇧⌘M)")
 
-            Button {
-                showSettingsPopover.toggle()
-            } label: {
-                Image(systemName: "gearshape.fill")
-            }
-            .popover(isPresented: $showSettingsPopover, arrowEdge: .bottom) {
-                settingsPopoverContent
-            }
-            .help("独立配对、密钥备份、防休眠与阅读设置")
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-    }
-
-    // MARK: - Bottom Page Navigation Bar
-
-    private var bottomControlBar: some View {
-        VStack(spacing: 8) {
-            if vm.totalPages > 1 {
-                HStack(spacing: 10) {
-                    Text("1")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-
-                    Slider(
-                        value: Binding(
-                            get: { Double(vm.currentPage) },
-                            set: { newVal in
-                                vm.currentPage = Int(newVal.rounded())
-                            }
-                        ),
-                        in: 1...Double(max(2, vm.totalPages)),
-                        step: 1
-                    ) { editing in
-                        if !editing {
-                            vm.jumpToPage(vm.currentPage)
-                        }
-                    }
-                    .disabled(!vm.isConnected || vm.activeDocumentId == nil)
-
-                    Text("\(vm.totalPages)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-            }
-
-            HStack(spacing: 10) {
-                Button("⏮ 首页") { vm.firstPage() }
-                    .disabled(!vm.isConnected || vm.currentPage <= 1)
-
-                Button("-10页") { vm.stepPage(by: -10) }
-                    .disabled(!vm.isConnected || vm.currentPage <= 1)
-
-                Button {
-                    vm.previousPage()
-                } label: {
-                    Label("上一页", systemImage: "chevron.left")
-                        .font(.headline)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(!vm.isConnected)
-
-                HStack(spacing: 4) {
-                    TextField("", text: $jumpPageInput)
-                        .focused($isPageInputFocused)
-                        .frame(width: 54)
-                        .multilineTextAlignment(.center)
-                        .textFieldStyle(.roundedBorder)
-                        .monospacedDigit()
-                        .onAppear {
-                            jumpPageInput = "\(vm.currentPage)"
-                        }
-                        .onChange(of: vm.currentPage) { newPage in
-                            if !isPageInputFocused {
-                                jumpPageInput = "\(newPage)"
-                            }
-                        }
-                        .onChange(of: isPageInputFocused) { focused in
-                            if !focused {
-                                jumpPageInput = "\(vm.currentPage)"
-                            }
-                        }
-                        .onSubmit {
-                            if let target = Int(jumpPageInput.trimmingCharacters(in: .whitespaces)) {
-                                vm.jumpToPage(target)
-                            } else {
-                                jumpPageInput = "\(vm.currentPage)"
-                            }
-                            isPageInputFocused = false
-                            NSApp.keyWindow?.makeFirstResponder(nil)
-                        }
-
-                    Text("/ \(vm.totalPages) 页")
-                        .font(.callout.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 6)
-
-                Button {
-                    vm.nextPage()
-                } label: {
-                    Label("下一页", systemImage: "chevron.right")
-                        .labelStyle(.titleAndIcon)
-                        .font(.headline)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!vm.isConnected)
-
-                Button("+10页") { vm.stepPage(by: 10) }
-                    .disabled(!vm.isConnected || vm.currentPage >= vm.totalPages)
-
-                Button("末页 ⏭") { vm.lastPage() }
-                    .disabled(!vm.isConnected || vm.currentPage >= vm.totalPages)
-
-                Spacer()
-
-                Picker("阅读方向", selection: $vm.readingDirection) {
-                    ForEach(ReadingDirection.allCases) { dir in
-                        Text(dir.label).tag(dir)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 175)
-                .help("切换普通书籍（点右下一页）或日漫竖排（点左下一页）")
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-
-    // MARK: - Settings Popover
-
-    private var settingsPopoverContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("独立控制与坏屏救急设置")
-                .font(.headline)
-
-            GroupBox("独立配对与密钥备份（无需官方 App）") {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let cred = vm.activeCredentialInfo {
-                        HStack(spacing: 6) {
-                            Image(systemName: cred.isStandaloneStore ? "lock.shield.fill" : "key.fill")
-                                .foregroundStyle(.green)
-                            Text(cred.isStandaloneStore ? "当前使用本应用独立密钥库（可安全卸载官方 App）" : "当前使用外部密钥目录")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        Button("配对新设备 / 重新配对...") {
-                            showSettingsPopover = false
-                            Task { await vm.openPairingWizard() }
-                        }
-                        .controlSize(.small)
-
-                        Button("导出密钥备份 (.dptkey)...") {
-                            showSettingsPopover = false
-                            vm.exportKeyBackup()
-                        }
-                        .controlSize(.small)
-
-                        Button("导入密钥备份...") {
-                            showSettingsPopover = false
-                            vm.importKeyBackup()
-                        }
-                        .controlSize(.small)
-                    }
-                }
-                .padding(6)
-            }
-
-            GroupBox("鼠标与翻页方式") {
-                VStack(alignment: .leading, spacing: 10) {
-                    Picker("点击方向：", selection: $vm.readingDirection) {
-                        ForEach(ReadingDirection.allCases) { dir in
-                            Text(dir.label).tag(dir)
-                        }
-                    }
-
-                    Picker("每次翻页步长：", selection: $vm.pageStep) {
-                        Text("单页 (每次 1 页)").tag(1)
-                        Text("双页跨页 (每次 2 页)").tag(2)
-                        Text("快翻 (每次 5 页)").tag(5)
-                    }
-
-                    Toggle("允许鼠标滚轮 / 触控板双指上下滑动翻页", isOn: $vm.scrollWheelTurnsPage)
-                }
-                .padding(6)
-            }
-
-            GroupBox("电子纸系统管理（免触屏设置）") {
-                VStack(alignment: .leading, spacing: 10) {
-                    Picker("设备自动休眠：", selection: Binding(
+            Menu {
+                Section("电子纸快捷控制") {
+                    Picker("自动休眠时间", selection: Binding(
                         get: { vm.standbyTimeout },
                         set: { newVal in
                             Task { await vm.updateStandbyTimeout(newVal) }
@@ -567,44 +181,426 @@ public struct MainWindowView: View {
                     }
                     .disabled(!vm.isConnected)
 
-                    HStack(spacing: 8) {
-                        Button("配置电子纸 Wi-Fi...") {
-                            showSettingsPopover = false
-                            vm.showWifiSheet = true
-                        }
-                        .disabled(!vm.isConnected)
-                        .controlSize(.small)
+                    Button {
+                        vm.showWifiSheet = true
+                    } label: {
+                        Label("电子纸 Wi-Fi 无线网络配置...", systemImage: "wifi")
+                    }
+                    .disabled(!vm.isConnected)
 
-                        Button("同步时间与初始化标记") {
-                            Task { await vm.syncDeviceClockAndInitFlag() }
-                        }
-                        .disabled(!vm.isConnected)
-                        .controlSize(.small)
+                    Button {
+                        Task { await vm.syncDeviceClockAndInitFlag() }
+                    } label: {
+                        Label("同步系统时间与激活状态", systemImage: "clock.arrow.2.circlepath")
+                    }
+                    .disabled(!vm.isConnected)
+                }
 
-                        Spacer()
+                Section("独立配对与密钥备份") {
+                    Button {
+                        Task { await vm.openPairingWizard() }
+                    } label: {
+                        Label("配对新设备 / 重新配对...", systemImage: "link.badge.plus")
+                    }
 
-                        if !vm.firmwareVersion.isEmpty {
-                            Text("固件 \(vm.firmwareVersion)")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
+                    Button {
+                        vm.exportKeyBackup()
+                    } label: {
+                        Label("导出配对密钥备份 (.dptkey)...", systemImage: "square.and.arrow.down")
+                    }
+
+                    Button {
+                        vm.importKeyBackup()
+                    } label: {
+                        Label("导入配对密钥备份...", systemImage: "key.fill")
                     }
                 }
-                .padding(6)
+            } label: {
+                Label("设备工具", systemImage: "slider.horizontal.3")
+            }
+            .help("电子纸休眠、Wi-Fi、独立配对与密钥备份")
+
+            SettingsLink {
+                Label("设置", systemImage: "gearshape")
+            }
+            .help("打开偏好设置 (⌘,)")
+        }
+    }
+
+    // MARK: - Left Sidebar (Mac-Native Book Library)
+
+    private var sidebarView: some View {
+        VStack(spacing: 0) {
+            // Compact search + sort + refresh header
+            HStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("搜索书库 (\(vm.filteredDocuments.count))", text: $vm.searchQuery)
+                        .textFieldStyle(.plain)
+                        .font(.callout)
+                    if !vm.searchQuery.isEmpty {
+                        Button {
+                            vm.searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
+
+                Menu {
+                    Picker("排序方式", selection: $vm.librarySortOrder) {
+                        ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
+                            Text(order.label).tag(order)
+                        }
+                    }
+                    Divider()
+                    Button("刷新书库列表") {
+                        Task { await vm.refreshDocumentList() }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down.circle")
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 22)
+                .help("书库排序与刷新")
+
+                Button {
+                    vm.promptAndUploadPDF()
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(.plain)
+                .disabled(!vm.isConnected || vm.isBusyDocumentOp)
+                .help("上传 PDF 并立即在电子纸打开 (⌘O)")
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
+
+            Divider()
+
+            if vm.filteredDocuments.isEmpty {
+                emptyLibraryPlaceholder
+            } else {
+                List(selection: $vm.selectedSidebarEntryId) {
+                    ForEach(vm.filteredDocuments) { doc in
+                        BookLibraryRow(
+                            doc: doc,
+                            isCurrentOnDevice: doc.entryId == vm.activeDocumentId,
+                            onOpenAtLastPage: {
+                                Task { await vm.openEntryOnDevice(doc, atLastPage: true) }
+                            }
+                        )
+                        .tag(doc.entryId)
+                    }
+                }
+                .listStyle(.sidebar)
+                .contextMenu(forSelectionType: String.self) { selectedIds in
+                    if let firstId = selectedIds.first,
+                       let doc = vm.entries.first(where: { $0.entryId == firstId }) {
+                        Button("在电子纸打开（继续第 \(doc.currentPageInt) 页）") {
+                            Task { await vm.openEntryOnDevice(doc, atLastPage: true) }
+                        }
+                        if doc.currentPageInt > 1 {
+                            Button("从第 1 页重新打开") {
+                                Task { await vm.openEntryOnDevice(doc, atLastPage: false) }
+                            }
+                        }
+                        Divider()
+                        Button("导出 PDF 到 Mac（含手写批注）...") {
+                            vm.exportDocumentToMac(doc)
+                        }
+                        Divider()
+                        Button("从电子纸删除...", role: .destructive) {
+                            entryPendingDeletion = doc
+                        }
+                    }
+                } primaryAction: { selectedIds in
+                    // Native Mac double-click or Return key on selected book
+                    if let firstId = selectedIds.first,
+                       let doc = vm.entries.first(where: { $0.entryId == firstId }) {
+                        Task { await vm.openEntryOnDevice(doc, atLastPage: true) }
+                    }
+                }
             }
 
-            GroupBox("无线连接地址") {
-                HStack {
-                    Text("Wi-Fi 主机：")
-                        .font(.caption)
-                    TextField("digitalpaper.local 或 IP", text: $vm.wifiHostFallback)
-                        .textFieldStyle(.roundedBorder)
+            Divider()
+            deviceFooterSummary
+        }
+    }
+
+    private var emptyLibraryPlaceholder: some View {
+        VStack(spacing: 12) {
+            Spacer()
+            Image(systemName: "books.vertical")
+                .font(.system(size: 32, weight: .light))
+                .foregroundStyle(.tertiary)
+            Text(vm.isConnected ? "没有匹配的 PDF 文档" : "尚未连接到索尼电子纸")
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.secondary)
+
+            if !vm.isConnected {
+                HStack(spacing: 8) {
+                    Button("配对设备...") {
+                        Task { await vm.openPairingWizard() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button("导入密钥...") {
+                        vm.importKeyBackup()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .padding(6)
+            } else {
+                Text("将 Mac 上的 PDF 拖入窗口即可上传并自动翻开")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var deviceFooterSummary: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(connectionDotColor)
+                .frame(width: 8, height: 8)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(connectionTitle)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+
+                if let st = vm.storage, let avail = st.availableBytes, let cap = st.capacityBytes {
+                    Text("剩余 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text(vm.statusBanner)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if case .needsPairing = vm.connectionState {
+                Button("配对") {
+                    Task { await vm.openPairingWizard() }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+            } else if !vm.isConnected {
+                Button("重连") {
+                    Task { await vm.connectAutomatically() }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            } else {
+                Button {
+                    Task { await vm.connectAutomatically() }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .help("重新扫描并连接电子纸")
             }
         }
-        .padding(16)
-        .frame(width: 420)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    // MARK: - Bottom Page Transport Bar (Clean Preview Style)
+
+    private var bottomControlBar: some View {
+        VStack(spacing: 6) {
+            if vm.totalPages > 1 {
+                Slider(
+                    value: Binding(
+                        get: { Double(vm.currentPage) },
+                        set: { newVal in
+                            vm.currentPage = Int(newVal.rounded())
+                        }
+                    ),
+                    in: 1...Double(max(2, vm.totalPages)),
+                    step: 1
+                ) { editing in
+                    if !editing {
+                        vm.jumpToPage(vm.currentPage)
+                    }
+                }
+                .controlSize(.small)
+                .disabled(!vm.isConnected || vm.activeDocumentId == nil)
+                .padding(.horizontal, 4)
+            }
+
+            HStack(spacing: 10) {
+                // Left: Compact 1-click reading direction toggle
+                Button {
+                    vm.readingDirection = (vm.readingDirection == .leftToRight) ? .rightToLeft : .leftToRight
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: vm.readingDirection == .leftToRight ? "arrow.right.square" : "arrow.left.square.fill")
+                        Text(vm.readingDirection == .leftToRight ? "常规翻页" : "日漫翻页")
+                            .font(.caption)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("点击切换翻页方向：常规（点右下一页） / 日漫古籍（点左下一页）")
+
+                if vm.pageStep > 1 {
+                    Text("每次 \(vm.pageStep) 页")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                }
+
+                Spacer()
+
+                // Center: Symmetrical page navigation controls
+                HStack(spacing: 6) {
+                    Button {
+                        vm.firstPage()
+                    } label: {
+                        Image(systemName: "backward.end.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!vm.isConnected || vm.currentPage <= 1)
+                    .help("第一页 (Home)")
+
+                    Button("-10") {
+                        vm.stepPage(by: -10)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!vm.isConnected || vm.currentPage <= 1)
+                    .help("向前翻 10 页 (⇧⌘[)")
+
+                    Button {
+                        vm.previousPage()
+                    } label: {
+                        Label("上一页", systemImage: "chevron.left")
+                            .padding(.horizontal, 8)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                    .disabled(!vm.isConnected)
+                    .help("上一页 (← / Shift+Space / 画面右键)")
+
+                    HStack(spacing: 4) {
+                        TextField("", text: $jumpPageInput)
+                            .focused($isPageInputFocused)
+                            .frame(width: 50)
+                            .multilineTextAlignment(.center)
+                            .textFieldStyle(.roundedBorder)
+                            .controlSize(.small)
+                            .monospacedDigit()
+                            .onAppear {
+                                jumpPageInput = "\(vm.currentPage)"
+                            }
+                            .onChange(of: vm.currentPage) { _, newPage in
+                                if !isPageInputFocused {
+                                    jumpPageInput = "\(newPage)"
+                                }
+                            }
+                            .onChange(of: isPageInputFocused) { _, focused in
+                                if !focused {
+                                    jumpPageInput = "\(vm.currentPage)"
+                                }
+                            }
+                            .onSubmit {
+                                if let target = Int(jumpPageInput.trimmingCharacters(in: .whitespaces)) {
+                                    vm.jumpToPage(target)
+                                } else {
+                                    jumpPageInput = "\(vm.currentPage)"
+                                }
+                                isPageInputFocused = false
+                                NSApp.keyWindow?.makeFirstResponder(nil)
+                            }
+                            .help("输入页码按回车直接跳转 (⌘G)")
+
+                        Text("/ \(vm.totalPages)")
+                            .font(.callout.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 4)
+
+                    Button {
+                        vm.nextPage()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("下一页")
+                            Image(systemName: "chevron.right")
+                        }
+                        .padding(.horizontal, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
+                    .disabled(!vm.isConnected)
+                    .help("下一页 (→ / Space / 点击右侧画面)")
+
+                    Button("+10") {
+                        vm.stepPage(by: 10)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!vm.isConnected || vm.currentPage >= vm.totalPages)
+                    .help("向后翻 10 页 (⇧⌘])")
+
+                    Button {
+                        vm.lastPage()
+                    } label: {
+                        Image(systemName: "forward.end.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!vm.isConnected || vm.currentPage >= vm.totalPages)
+                    .help("最后一页 (End)")
+                }
+
+                Spacer()
+
+                // Right: concise status / scroll indicator
+                HStack(spacing: 6) {
+                    if vm.scrollWheelTurnsPage {
+                        Image(systemName: "computermouse.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .help("已开启滚轮翻页")
+                    }
+                    Text(vm.activeDocumentId != nil ? "\(Int((Double(vm.currentPage) / Double(max(1, vm.totalPages))) * 100))%" : "--")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 34, alignment: .trailing)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 
     // MARK: - Helpers
@@ -620,7 +616,11 @@ public struct MainWindowView: View {
     private var connectionTitle: String {
         switch vm.connectionState {
         case .connected(let ep):
-            return "\(vm.deviceModelName) · \(ep.transport.rawValue)"
+            var str = "\(vm.deviceModelName) · \(ep.transport.rawValue)"
+            if let bat = vm.battery, let lvl = bat.levelInt {
+                str += " · \(lvl)%\(bat.isCharging ? "⚡" : "")"
+            }
+            return str
         case .connecting:
             return "正在连接..."
         case .needsPairing:
@@ -653,5 +653,90 @@ public struct MainWindowView: View {
             }
         }
         return handled
+    }
+}
+
+// MARK: - Mac-Native Sidebar Row (Clean Layout + Hover Quick Action)
+
+private struct BookLibraryRow: View {
+    let doc: DPTEntry
+    let isCurrentOnDevice: Bool
+    let onOpenAtLastPage: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    private var cleanDisplayName: String {
+        var name = doc.entryName
+        while name.lowercased().hasSuffix(".pdf.pdf") {
+            name = String(name.dropLast(4))
+        }
+        return name
+    }
+
+    private var readingProgress: Double {
+        guard doc.totalPageInt > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(doc.currentPageInt) / Double(doc.totalPageInt)))
+    }
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: isCurrentOnDevice ? "book.pages.fill" : "doc.richtext")
+                .font(.system(size: 15, weight: isCurrentOnDevice ? .semibold : .regular))
+                .foregroundStyle(isCurrentOnDevice ? Color.accentColor : .secondary)
+                .frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(cleanDisplayName)
+                        .font(.system(size: 13, weight: isCurrentOnDevice ? .semibold : .regular))
+                        .lineLimit(2)
+                        .help(doc.entryPath)
+
+                    if isCurrentOnDevice {
+                        Text("阅读中")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor.opacity(0.14), in: Capsule())
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    ProgressView(value: readingProgress)
+                        .progressViewStyle(.linear)
+                        .frame(width: 44)
+                        .controlSize(.mini)
+
+                    Text("\(doc.currentPageInt) / \(doc.totalPageInt) 页")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+
+                    Text("·")
+                        .font(.caption2)
+                        .foregroundStyle(.quaternary)
+
+                    Text(ByteCountFormatter.string(fromByteCount: doc.fileSizeBytes, countStyle: .file))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if isHovered && !isCurrentOnDevice {
+                Button("打开") {
+                    onOpenAtLastPage()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("在电子纸上打开此书（双击条目或右键菜单同样可操作）")
+            }
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            isHovered = hovering
+        }
     }
 }

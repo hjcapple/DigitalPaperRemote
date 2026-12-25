@@ -13,8 +13,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let vm = self.viewModel else { return event }
-            // Do not hijack keystrokes when typing in a TextField / NSTextView
+            // Do not hijack keystrokes when typing in a TextField / NSTextView or when a modal sheet is open
             if let responder = event.window?.firstResponder, responder is NSTextView {
+                return event
+            }
+            if vm.showPairingSheet || vm.showWifiSheet {
                 return event
             }
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -30,10 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     vm.nextPage()
                 }
                 return nil
-            case 124, 125, 121, 38, 37: // Right, Down, PageDown, J, L
+            case 124, 121, 38, 37: // Right, PageDown, J, L
                 vm.nextPage()
                 return nil
-            case 123, 126, 116, 40, 4: // Left, Up, PageUp, K, H
+            case 123, 116, 40, 4: // Left, PageUp, K, H
                 vm.previousPage()
                 return nil
             case 115: // Home
@@ -66,24 +69,44 @@ struct DigitalPaperControllerApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Sony Digital Paper 鼠标翻页与远程控制器") {
+        WindowGroup {
             MainWindowView(
                 vm: viewModel,
                 onToggleMiniRemote: {
-                    if miniController == nil {
-                        miniController = MiniRemoteWindowController(viewModel: viewModel)
-                    }
-                    miniController?.toggle()
+                    toggleMiniRemote()
                 }
             )
-            .frame(minWidth: 900, idealWidth: 1080, minHeight: 640, idealHeight: 780)
+            .frame(minWidth: 820, idealWidth: 1120, minHeight: 620, idealHeight: 800)
             .onAppear {
                 appDelegate.viewModel = viewModel
                 viewModel.start()
             }
         }
+        .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
-            CommandMenu("翻页控制") {
+            SidebarCommands()
+
+            CommandGroup(after: .newItem) {
+                Button("导入 PDF 到电子纸并打开...") {
+                    viewModel.promptAndUploadPDF()
+                }
+                .keyboardShortcut("o", modifiers: [.command])
+                .disabled(!viewModel.isConnected)
+
+                Button("导出当前阅读文档到 Mac...") {
+                    viewModel.exportActiveDocumentToMac()
+                }
+                .keyboardShortcut("e", modifiers: [.command])
+                .disabled(!viewModel.isConnected || viewModel.activeDocumentId == nil)
+
+                Button("保存高清 PNG 截图...") {
+                    viewModel.saveHighResScreenshotPNG()
+                }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!viewModel.isConnected)
+            }
+
+            CommandMenu("翻页") {
                 Button("下一页") { viewModel.nextPage() }
                     .keyboardShortcut("]", modifiers: [.command])
                 Button("上一页") { viewModel.previousPage() }
@@ -93,32 +116,65 @@ struct DigitalPaperControllerApp: App {
                     .keyboardShortcut("]", modifiers: [.command, .shift])
                 Button("向前翻 10 页") { viewModel.stepPage(by: -10) }
                     .keyboardShortcut("[", modifiers: [.command, .shift])
+                Button("第一页") { viewModel.firstPage() }
+                Button("最后一页") { viewModel.lastPage() }
                 Divider()
+                Button("跳转到页码...") {
+                    viewModel.requestFocusPageJump()
+                }
+                .keyboardShortcut("g", modifiers: [.command])
+                Divider()
+                Button("切换常规 / 日漫翻页方向") {
+                    viewModel.readingDirection = (viewModel.readingDirection == .leftToRight) ? .rightToLeft : .leftToRight
+                }
+            }
+
+            CommandMenu("设备") {
                 Button("刷新电子纸画面") {
                     Task { await viewModel.refreshScreenImage() }
                 }
                 .keyboardShortcut("r", modifiers: [.command])
-                Button("打开/关闭迷你置顶遥控器") {
-                    if miniController == nil {
-                        miniController = MiniRemoteWindowController(viewModel: viewModel)
-                    }
-                    miniController?.toggle()
+                .disabled(!viewModel.isConnected)
+
+                Button("打开/关闭迷你置顶悬浮窗") {
+                    toggleMiniRemote()
                 }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
+
                 Divider()
+
                 Button("配对新设备 / 重新配对...") {
                     Task { await viewModel.openPairingWizard() }
                 }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
-                Button("电子纸 Wi-Fi 管理...") {
+
+                Button("电子纸 Wi-Fi 无线网络配置...") {
                     viewModel.showWifiSheet = true
                 }
                 .disabled(!viewModel.isConnected)
+
+                Divider()
+
                 Button("导出配对密钥备份 (.dptkey)...") {
                     viewModel.exportKeyBackup()
                 }
+
+                Button("导入配对密钥备份...") {
+                    viewModel.importKeyBackup()
+                }
             }
         }
+
+        Settings {
+            AppSettingsView(vm: viewModel)
+        }
+    }
+
+    private func toggleMiniRemote() {
+        if miniController == nil {
+            miniController = MiniRemoteWindowController(viewModel: viewModel)
+        }
+        miniController?.toggle()
     }
 
     // MARK: - Automated End-to-End Hardware Self-Test (`--self-test`)
