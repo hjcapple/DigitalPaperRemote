@@ -123,6 +123,10 @@ struct DigitalPaperControllerApp: App {
                     viewModel.requestFocusPageJump()
                 }
                 .keyboardShortcut("g", modifiers: [.command])
+                Button(viewModel.showTOCInspector ? "隐藏本书章节目录" : "显示本书章节目录") {
+                    viewModel.showTOCInspector.toggle()
+                }
+                .keyboardShortcut("t", modifiers: [.command])
                 Divider()
                 Button("切换常规 / 日漫翻页方向") {
                     viewModel.readingDirection = (viewModel.readingDirection == .leftToRight) ? .rightToLeft : .leftToRight
@@ -130,18 +134,6 @@ struct DigitalPaperControllerApp: App {
             }
 
             CommandMenu("设备") {
-                Button("切换侧边栏为：书库") {
-                    viewModel.sidebarTab = .library
-                }
-                .keyboardShortcut("1", modifiers: [.command])
-
-                Button("切换侧边栏为：章节目录") {
-                    viewModel.sidebarTab = .toc
-                }
-                .keyboardShortcut("2", modifiers: [.command])
-
-                Divider()
-
                 Button("刷新电子纸画面") {
                     Task { await viewModel.refreshScreenImage() }
                 }

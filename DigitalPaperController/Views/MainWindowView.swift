@@ -34,6 +34,12 @@ private struct SidebarResizeUnlocker: NSViewRepresentable {
                 sidebar.maximumThickness = 1800
                 sidebar.automaticMaximumThickness = 1800
                 detail.minimumThickness = 340
+                if splitVC.splitViewItems.count >= 3 {
+                    let inspector = splitVC.splitViewItems[2]
+                    inspector.minimumThickness = 210
+                    inspector.maximumThickness = 600
+                    inspector.automaticMaximumThickness = 600
+                }
             }
             for child in vc.children {
                 applyToSplitViewControllers(in: child)
@@ -75,6 +81,10 @@ public struct MainWindowView: View {
                     .padding(.bottom, 8)
                 Divider()
                 bottomControlBar
+            }
+            .inspector(isPresented: $vm.showTOCInspector) {
+                tocInspectorContent
+                    .inspectorColumnWidth(min: 220, ideal: 280, max: 540)
             }
             .navigationTitle(vm.windowDisplayTitle)
             .navigationSubtitle(vm.windowDisplaySubtitle)
@@ -316,36 +326,23 @@ public struct MainWindowView: View {
                 Label("设置", systemImage: "gearshape")
             }
             .help("打开偏好设置 (⌘,)")
+
+            Toggle(isOn: $vm.showTOCInspector) {
+                Label("目录", systemImage: "list.bullet.indent")
+            }
+            .help("在阅读区右侧展开/收起当前书籍的章节目录 (⌘T)")
         }
     }
 
-    // MARK: - Left Sidebar Container (`书库` | `目录`)
+    // MARK: - Left Sidebar (Dedicated Book Library & Folder Management)
 
     private var sidebarContainer: some View {
         VStack(spacing: 0) {
-            // Apple Preview / Books style top mode switcher
-            Picker("侧边栏视图", selection: $vm.sidebarTab) {
-                Label("书库", systemImage: "books.vertical").tag(ControllerViewModel.SidebarTab.library)
-                Label("目录", systemImage: "list.bullet.indent").tag(ControllerViewModel.SidebarTab.toc)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
-
-            if vm.sidebarTab == .library {
-                librarySidebarContent
-            } else {
-                tocSidebarContent
-            }
-
+            librarySidebarContent
             Divider()
             deviceFooterSummary
         }
     }
-
-    // MARK: - Tab 1: Library & Folder Classification
 
     private var librarySidebarContent: some View {
         VStack(spacing: 0) {
@@ -423,6 +420,7 @@ public struct MainWindowView: View {
                 .help("导入 PDF 到当前文件夹并打开 (⌘O)")
             }
             .padding(.horizontal, 10)
+            .padding(.top, 8)
             .padding(.bottom, 6)
 
             // Scope switcher & Folder breadcrumb bar
@@ -625,44 +623,50 @@ public struct MainWindowView: View {
         }
     }
 
-    // MARK: - Tab 2: PDF Table of Contents (TOC) Outline
+    // MARK: - Right Reading Area Inspector: PDF Table of Contents (TOC)
 
-    private var tocSidebarContent: some View {
+    private var tocInspectorContent: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                HStack(spacing: 5) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    TextField("搜索章节标题...", text: $vm.tocSearchQuery)
-                        .textFieldStyle(.plain)
-                        .font(.callout)
-                    if !vm.tocSearchQuery.isEmpty {
-                        Button {
-                            vm.tocSearchQuery = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
-
+            HStack(spacing: 8) {
+                Label("章节目录", systemImage: "list.bullet.indent")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
                 Button {
                     Task { await vm.loadTOCForActiveDocumentIfNeeded(forceReload: true) }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .disabled(!vm.isConnected || vm.isLoadingTOC || vm.activeDocumentId == nil)
-                .help("重新从电子纸同步并解析目录")
+                .help("重新解析本书章节目录")
             }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+
+            HStack(spacing: 5) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("筛选章节...", text: $vm.tocSearchQuery)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                if !vm.tocSearchQuery.isEmpty {
+                    Button {
+                        vm.tocSearchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
 

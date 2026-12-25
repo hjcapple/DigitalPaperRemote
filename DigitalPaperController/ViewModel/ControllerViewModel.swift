@@ -44,20 +44,6 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
-    public enum SidebarTab: String, CaseIterable, Identifiable {
-        case library = "library"
-        case toc = "toc"
-
-        public var id: String { rawValue }
-
-        public var label: String {
-            switch self {
-            case .library: return "书库"
-            case .toc: return "目录"
-            }
-        }
-    }
-
     public enum LibraryScope: String, CaseIterable, Identifiable {
         case allBooks = "all"
         case folders = "folders"
@@ -98,9 +84,10 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var searchQuery: String = ""
     @Published public var selectedSidebarEntryId: String?
     @Published public var focusPageJumpTrigger: Int = 0
-    @Published public var sidebarTab: SidebarTab = .library {
+    @Published public var showTOCInspector: Bool = false {
         didSet {
-            if sidebarTab == .toc {
+            UserDefaults.standard.set(showTOCInspector, forKey: "dpt.showTOCInspector")
+            if showTOCInspector {
                 Task { await loadTOCForActiveDocumentIfNeeded() }
             }
         }
@@ -213,6 +200,7 @@ public final class ControllerViewModel: ObservableObject {
         self.librarySortOrder = LibrarySortOrder(rawValue: sortRaw) ?? .recentlyRead
         let scopeRaw = defaults.string(forKey: "dpt.libraryScope") ?? LibraryScope.allBooks.rawValue
         self.libraryScope = LibraryScope(rawValue: scopeRaw) ?? .allBooks
+        self.showTOCInspector = defaults.bool(forKey: "dpt.showTOCInspector")
     }
 
     public var isConnected: Bool {
@@ -862,7 +850,7 @@ public final class ControllerViewModel: ObservableObject {
         if selectedSidebarEntryId == nil {
             selectedSidebarEntryId = pane.entryId
         }
-        if previousDocId != pane.entryId, sidebarTab == .toc {
+        if previousDocId != pane.entryId, showTOCInspector {
             Task { await loadTOCForActiveDocumentIfNeeded() }
         }
     }
@@ -1159,7 +1147,7 @@ public final class ControllerViewModel: ObservableObject {
                 generation: gen,
                 minimumRenderWindowMs: 950
             )
-            if sidebarTab == .toc {
+            if showTOCInspector {
                 await loadTOCForActiveDocumentIfNeeded()
             }
         } catch {
