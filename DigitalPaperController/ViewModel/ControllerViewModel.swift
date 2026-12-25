@@ -44,6 +44,34 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
+    public enum SidebarTab: String, CaseIterable, Identifiable {
+        case library = "library"
+        case toc = "toc"
+
+        public var id: String { rawValue }
+
+        public var label: String {
+            switch self {
+            case .library: return "书库"
+            case .toc: return "目录"
+            }
+        }
+    }
+
+    public enum LibraryScope: String, CaseIterable, Identifiable {
+        case allBooks = "all"
+        case folders = "folders"
+
+        public var id: String { rawValue }
+
+        public var label: String {
+            switch self {
+            case .allBooks: return "全部书籍"
+            case .folders: return "按文件夹"
+            }
+        }
+    }
+
     // MARK: - Published UI State
 
     @Published public var connectionState: ConnectionState = .disconnected
@@ -70,9 +98,32 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var searchQuery: String = ""
     @Published public var selectedSidebarEntryId: String?
     @Published public var focusPageJumpTrigger: Int = 0
+    @Published public var sidebarTab: SidebarTab = .library {
+        didSet {
+            if sidebarTab == .toc {
+                Task { await loadTOCForActiveDocumentIfNeeded() }
+            }
+        }
+    }
+    @Published public var libraryScope: LibraryScope = .allBooks {
+        didSet { UserDefaults.standard.set(libraryScope.rawValue, forKey: "dpt.libraryScope") }
+    }
+    @Published public var currentFolderId: String = "root"
     @Published public var librarySortOrder: LibrarySortOrder = .recentlyRead {
         didSet { UserDefaults.standard.set(librarySortOrder.rawValue, forKey: "dpt.librarySortOrder") }
     }
+
+    // MARK: - PDF Table of Contents (TOC) State
+
+    @Published public var tocItems: [DPTTocItem] = []
+    @Published public var tocLoadedDocumentId: String?
+    @Published public var isLoadingTOC: Bool = false
+    @Published public var tocSearchQuery: String = ""
+    @Published public var tocErrorMessage: String?
+
+    // MARK: - Power Action Confirmation State
+
+    @Published public var pendingPowerAction: DPTPowerAction?
 
     @Published public var screenImage: NSImage?
     @Published public var isRefreshingScreen: Bool = false
@@ -160,6 +211,8 @@ public final class ControllerViewModel: ObservableObject {
         self.customCredentialDir = defaults.string(forKey: "dpt.customCredentialDir") ?? ""
         let sortRaw = defaults.string(forKey: "dpt.librarySortOrder") ?? LibrarySortOrder.recentlyRead.rawValue
         self.librarySortOrder = LibrarySortOrder(rawValue: sortRaw) ?? .recentlyRead
+        let scopeRaw = defaults.string(forKey: "dpt.libraryScope") ?? LibraryScope.allBooks.rawValue
+        self.libraryScope = LibraryScope(rawValue: scopeRaw) ?? .allBooks
     }
 
     public var isConnected: Bool {
@@ -212,8 +265,15 @@ public final class ControllerViewModel: ObservableObject {
     }
 
     public var filteredDocuments: [DPTEntry] {
-        let docs = entries.filter { $0.isDocument }
-        let sorted = docs.sorted { a, b in
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseDocs: [DPTEntry]
+        if libraryScope == .folders && q.isEmpty {
+            baseDocs = entries.filter { $0.isDocument && ($0.parentFolderId ?? "root") == currentFolderId }
+        } else {
+            baseDocs = entries.filter { $0.isDocument }
+        }
+
+        let sorted = baseDocs.sorted { a, b in
             switch librarySortOrder {
             case .recentlyRead:
                 let ra = a.readingDate ?? a.modifiedDate ?? a.createdDate ?? ""
@@ -232,13 +292,99 @@ public final class ControllerViewModel: ObservableObject {
                 return a.entryName.localizedStandardCompare(b.entryName) == .orderedAscending
             }
         }
-        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return sorted }
         return sorted.filter {
             $0.entryName.localizedCaseInsensitiveContains(q) ||
             $0.entryPath.localizedCaseInsensitiveContains(q) ||
             ($0.title?.localizedCaseInsensitiveContains(q) ?? false)
         }
+    }
+
+    public var allFolders: [DPTEntry] {
+        entries
+            .filter { $0.isFolder }
+            .sorted { $0.entryPath.localizedStandardCompare($1.entryPath) == .orderedAscending }
+    }
+
+    public var subfoldersInCurrentFolder: [DPTEntry] {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.isEmpty {
+            return allFolders.filter {
+                $0.entryName.localizedCaseInsensitiveContains(q) ||
+                $0.entryPath.localizedCaseInsensitiveContains(q)
+            }
+        }
+        guard libraryScope == .folders else { return [] }
+        return allFolders.filter { ($0.parentFolderId ?? "root") == currentFolderId }
+    }
+
+    public var currentFolderBreadcrumbs: [(id: String, name: String)] {
+        var trail: [(id: String, name: String)] = []
+        var cursorId: String? = currentFolderId
+        var visited = Set<String>()
+
+        while let cid = cursorId, cid != "root", !visited.contains(cid) {
+            visited.insert(cid)
+            if let folder = entries.first(where: { $0.isFolder && $0.entryId == cid }) {
+                trail.append((id: folder.entryId, name: folder.entryName))
+                cursorId = folder.parentFolderId
+            } else {
+                break
+            }
+        }
+        trail.reverse()
+        return [("root", "根目录")] + trail
+    }
+
+    public func childCount(inFolder folderId: String) -> Int {
+        entries.filter { ($0.parentFolderId ?? "root") == folderId }.count
+    }
+
+    public func validMoveTargets(for entry: DPTEntry) -> [(id: String, title: String)] {
+        var targets: [(id: String, title: String)] = [("root", "Document/ (根目录)")]
+        for folder in allFolders {
+            if entry.isFolder {
+                if folder.entryId == entry.entryId { continue }
+                let selfPrefix = entry.entryPath.hasSuffix("/") ? entry.entryPath : (entry.entryPath + "/")
+                if folder.entryPath.hasPrefix(selfPrefix) { continue }
+            }
+            if folder.entryId == (entry.parentFolderId ?? "root") { continue }
+            targets.append((id: folder.entryId, title: folder.entryPath))
+        }
+        if (entry.parentFolderId ?? "root") == "root" {
+            targets.removeAll { $0.id == "root" }
+        }
+        return targets
+    }
+
+    public var filteredTocItems: [DPTTocItem] {
+        let q = tocSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return tocItems }
+
+        func filterTree(_ list: [DPTTocItem]) -> [DPTTocItem] {
+            var out: [DPTTocItem] = []
+            for item in list {
+                let matchedChildren = item.children.map { filterTree($0) } ?? []
+                if item.title.localizedCaseInsensitiveContains(q) || !matchedChildren.isEmpty {
+                    out.append(
+                        DPTTocItem(
+                            id: item.id,
+                            title: item.title,
+                            pageNumber: item.pageNumber,
+                            level: item.level,
+                            children: matchedChildren.isEmpty ? nil : matchedChildren
+                        )
+                    )
+                }
+            }
+            return out
+        }
+
+        return filterTree(tocItems)
+    }
+
+    public var activeTocItemId: UUID? {
+        DPTPDFTocExtractor.activeTocItemId(in: tocItems, forPage: currentPage)
     }
 
     // MARK: - Lifecycle & Auto Discovery
@@ -707,6 +853,7 @@ public final class ControllerViewModel: ObservableObject {
     }
 
     private func applyPaneState(_ pane: DPTViewingPane) {
+        let previousDocId = activeDocumentId
         activeDocumentId = pane.entryId
         activeDocumentTitle = pane.displayName
         activeDocumentPath = pane.entryPath ?? ""
@@ -714,6 +861,9 @@ public final class ControllerViewModel: ObservableObject {
         currentPage = min(max(1, pane.currentPageInt), totalPages)
         if selectedSidebarEntryId == nil {
             selectedSidebarEntryId = pane.entryId
+        }
+        if previousDocId != pane.entryId, sidebarTab == .toc {
+            Task { await loadTOCForActiveDocumentIfNeeded() }
         }
     }
 
@@ -1009,6 +1159,9 @@ public final class ControllerViewModel: ObservableObject {
                 generation: gen,
                 minimumRenderWindowMs: 950
             )
+            if sidebarTab == .toc {
+                await loadTOCForActiveDocumentIfNeeded()
+            }
         } catch {
             statusBanner = "打开文档失败: \(error.localizedDescription)"
         }
@@ -1035,11 +1188,12 @@ public final class ControllerViewModel: ObservableObject {
         isBusyDocumentOp = true
         defer { isBusyDocumentOp = false }
 
+        let targetFolder: String? = (libraryScope == .folders) ? currentFolderId : nil
         var lastUploadedId: String?
         for url in pdfURLs {
             statusBanner = "正在上传《\(url.lastPathComponent)》到电子纸..."
             do {
-                let docId = try await client.uploadPDF(fileURL: url)
+                let docId = try await client.uploadPDF(fileURL: url, preferredParentFolderId: targetFolder)
                 lastUploadedId = docId
             } catch {
                 statusBanner = "上传《\(url.lastPathComponent)》失败: \(error.localizedDescription)"
@@ -1102,18 +1256,191 @@ public final class ControllerViewModel: ObservableObject {
     }
 
     public func deleteDocumentFromDevice(_ entry: DPTEntry) async {
-        guard isConnected, entry.isDocument else { return }
+        await deleteEntryFromDevice(entry)
+    }
+
+    public func deleteEntryFromDevice(_ entry: DPTEntry) async {
+        guard isConnected else { return }
         isBusyDocumentOp = true
         defer { isBusyDocumentOp = false }
 
         do {
-            try await client.deleteDocument(documentId: entry.entryId)
-            statusBanner = "已从电子纸删除《\(entry.entryName)》"
+            if entry.isFolder {
+                if currentFolderId == entry.entryId {
+                    currentFolderId = entry.parentFolderId ?? "root"
+                }
+                try await client.deleteFolder(folderId: entry.entryId)
+                statusBanner = "已删除文件夹「\(entry.entryName)」"
+            } else {
+                try await client.deleteDocument(documentId: entry.entryId)
+                statusBanner = "已从电子纸删除《\(entry.entryName)》"
+            }
             await refreshDocumentList()
             await refreshDeviceMetadata()
             await syncCurrentViewingIfIdle()
         } catch {
             statusBanner = "删除失败: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Folder Classification & File Organization
+
+    public func enterFolder(_ folderId: String) {
+        libraryScope = .folders
+        currentFolderId = folderId
+        searchQuery = ""
+    }
+
+    public func navigateUpFolder() {
+        guard currentFolderId != "root" else { return }
+        if let cur = entries.first(where: { $0.isFolder && $0.entryId == currentFolderId }) {
+            currentFolderId = cur.parentFolderId ?? "root"
+        } else {
+            currentFolderId = "root"
+        }
+    }
+
+    public func createNewFolder(name: String, inParentId: String? = nil) async {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isConnected, !trimmed.isEmpty else { return }
+        let parentId = inParentId ?? ((libraryScope == .folders) ? currentFolderId : "root")
+
+        isBusyDocumentOp = true
+        defer { isBusyDocumentOp = false }
+
+        do {
+            let newFolderId = try await client.createFolder(name: trimmed, parentFolderId: parentId)
+            await refreshDocumentList()
+            libraryScope = .folders
+            currentFolderId = newFolderId
+            statusBanner = "已创建并进入文件夹「\(trimmed)」"
+        } catch {
+            statusBanner = "新建文件夹失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func renameEntry(_ entry: DPTEntry, to rawNewName: String) async {
+        var newName = rawNewName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isConnected, !newName.isEmpty, newName != entry.entryName else { return }
+
+        if entry.isDocument && !newName.lowercased().hasSuffix(".pdf") {
+            newName += ".pdf"
+        }
+
+        isBusyDocumentOp = true
+        defer { isBusyDocumentOp = false }
+
+        do {
+            if entry.isFolder {
+                try await client.renameOrMoveFolder(folderId: entry.entryId, newName: newName, newParentFolderId: nil)
+            } else {
+                try await client.renameOrMoveDocument(documentId: entry.entryId, newFileName: newName, newParentFolderId: nil)
+                if activeDocumentId == entry.entryId {
+                    activeDocumentTitle = newName
+                }
+            }
+            await refreshDocumentList()
+            statusBanner = "已重命名为「\(newName)」"
+        } catch {
+            statusBanner = "重命名失败: \(error.localizedDescription)"
+        }
+    }
+
+    public func moveEntry(_ entry: DPTEntry, toParentFolderId targetFolderId: String) async {
+        guard isConnected else { return }
+        isBusyDocumentOp = true
+        defer { isBusyDocumentOp = false }
+
+        do {
+            if entry.isFolder {
+                try await client.renameOrMoveFolder(folderId: entry.entryId, newName: nil, newParentFolderId: targetFolderId)
+            } else {
+                try await client.renameOrMoveDocument(documentId: entry.entryId, newFileName: nil, newParentFolderId: targetFolderId)
+            }
+            await refreshDocumentList()
+            let targetName = targetFolderId == "root"
+                ? "根目录"
+                : (entries.first(where: { $0.entryId == targetFolderId })?.entryName ?? "目标文件夹")
+            statusBanner = "已将「\(entry.entryName)」移动至「\(targetName)」"
+        } catch {
+            statusBanner = "移动失败: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - PDF Table of Contents (TOC) Loading
+
+    public func loadTOCForActiveDocumentIfNeeded(forceReload: Bool = false) async {
+        guard isConnected else { return }
+        guard let docId = activeDocumentId else {
+            tocItems = []
+            tocLoadedDocumentId = nil
+            tocErrorMessage = nil
+            return
+        }
+        if !forceReload, tocLoadedDocumentId == docId {
+            return
+        }
+
+        isLoadingTOC = true
+        tocErrorMessage = nil
+        defer { isLoadingTOC = false }
+
+        let entryMeta = entries.first(where: { $0.entryId == docId })
+        let modDate = entryMeta?.modifiedDate
+        let exactCached = DPTPDFTocExtractor.cachedFileURL(documentId: docId, modifiedDate: modDate)
+        let fallbackNoMod = DPTPDFTocExtractor.cachedFileURL(documentId: docId, modifiedDate: nil)
+
+        var pdfFileURL: URL?
+        if !forceReload, FileManager.default.fileExists(atPath: exactCached.path) {
+            pdfFileURL = exactCached
+        } else if !forceReload, FileManager.default.fileExists(atPath: fallbackNoMod.path) {
+            pdfFileURL = fallbackNoMod
+        } else {
+            do {
+                let pdfData = try await client.downloadDocumentPDF(documentId: docId)
+                pdfFileURL = DPTPDFTocExtractor.storeCachedPDF(data: pdfData, documentId: docId, modifiedDate: modDate)
+            } catch {
+                tocItems = []
+                tocLoadedDocumentId = nil
+                tocErrorMessage = "读取 PDF 目录失败: \(error.localizedDescription)"
+                return
+            }
+        }
+
+        guard let localURL = pdfFileURL else {
+            tocErrorMessage = "无法缓存 PDF 文件"
+            return
+        }
+
+        let extracted = await Task.detached(priority: .userInitiated) {
+            DPTPDFTocExtractor.extractTOC(from: localURL)
+        }.value
+
+        guard self.activeDocumentId == docId else { return }
+        self.tocItems = extracted
+        self.tocLoadedDocumentId = docId
+    }
+
+    // MARK: - Remote Power Controls
+
+    public func performPowerAction(_ action: DPTPowerAction) async {
+        guard isConnected else { return }
+        do {
+            try await client.executePowerAction(action)
+            switch action {
+            case .sleep:
+                statusBanner = "电子纸已进入休眠（后续如需继续翻页，请按一下机身顶部电源键唤醒）"
+            case .reboot:
+                await client.disconnect()
+                connectionState = .connecting("电子纸正在重启，约 30~45 秒完成后将自动重连...")
+                statusBanner = "已发送重启指令，正在等待电子纸重新启动..."
+            case .shutdown:
+                await client.disconnect()
+                connectionState = .disconnected
+                statusBanner = "电子纸已彻底关机（下次使用请长按机身顶部实体电源键开机）"
+            }
+        } catch {
+            statusBanner = "电源控制指令失败: \(error.localizedDescription)"
         }
     }
 

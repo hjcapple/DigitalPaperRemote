@@ -335,3 +335,48 @@ public enum ReadingDirection: String, CaseIterable, Identifiable, Sendable {
         }
     }
 }
+
+// MARK: - PDF Table of Contents & Power Control Models
+
+public struct DPTTocItem: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let title: String
+    public let pageNumber: Int
+    public let level: Int
+    public let children: [DPTTocItem]?
+
+    public init(id: UUID = UUID(), title: String, pageNumber: Int, level: Int, children: [DPTTocItem]? = nil) {
+        self.id = id
+        self.title = title
+        self.pageNumber = pageNumber
+        self.level = level
+        self.children = children
+    }
+}
+
+public enum DPTPowerAction: String, Identifiable, Sendable {
+    case sleep
+    case reboot
+    case shutdown
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .sleep: return "使电子纸进入休眠"
+        case .reboot: return "重启电子纸"
+        case .shutdown: return "彻底关闭电子纸电源"
+        }
+    }
+
+    public var confirmationMessage: String {
+        switch self {
+        case .sleep:
+            return "休眠后墨水屏将锁定以节省电量；后续如需继续翻页阅读，需按一下机身顶部的实体电源键唤醒。"
+        case .reboot:
+            return "电子纸将立即重新启动，大约 30~45 秒重启完成后如果插着数据线会自动重新连接。"
+        case .shutdown:
+            return "电子纸将彻底关机断电；下次使用需长按机身顶部的实体电源键开机。"
+        }
+    }
+}

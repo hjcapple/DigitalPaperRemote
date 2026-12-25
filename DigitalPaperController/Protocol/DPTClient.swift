@@ -361,6 +361,29 @@ public actor DPTClient {
         )
     }
 
+    // MARK: - Remote Power Control APIs
+
+    public func executePowerAction(_ action: DPTPowerAction) async throws {
+        let path: String
+        switch action {
+        case .sleep:
+            path = "/system/controls/sleep"
+        case .reboot:
+            path = "/system/controls/reboot"
+        case .shutdown:
+            path = "/system/controls/shutdown"
+        }
+
+        do {
+            let emptyJSON = try JSONSerialization.data(withJSONObject: [String: String]())
+            _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: path, body: emptyJSON, timeout: 10)
+        } catch let err as URLError where (action == .reboot || action == .shutdown) &&
+            (err.code == .networkConnectionLost || err.code == .cannotConnectToHost || err.code == .timedOut) {
+            // Expected when the device immediately tears down USB/Wi-Fi during reboot or shutdown
+            return
+        }
+    }
+
     // MARK: - Viewer & Document APIs
 
     public func getCurrentViewing() async throws -> DPTCurrentViewingResponse {
@@ -393,6 +416,34 @@ public actor DPTClient {
         ])
         let (data, _) = try await checkedRequest(useHTTPS: true, method: "POST", path: "/folders2", body: body)
         return try JSONDecoder().decode(DPTCreateFolderResponse.self, from: data).folderId
+    }
+
+    public func renameOrMoveFolder(folderId: String, newName: String? = nil, newParentFolderId: String? = nil) async throws {
+        var payload: [String: String] = [:]
+        if let newName, !newName.isEmpty {
+            payload["folder_name"] = newName
+        }
+        if let newParentFolderId, !newParentFolderId.isEmpty {
+            payload["parent_folder_id"] = newParentFolderId
+        }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: "/folders2/\(folderId)", body: body)
+    }
+
+    public func deleteFolder(folderId: String) async throws {
+        _ = try await checkedRequest(useHTTPS: true, method: "DELETE", path: "/folders/\(folderId)")
+    }
+
+    public func renameOrMoveDocument(documentId: String, newFileName: String? = nil, newParentFolderId: String? = nil) async throws {
+        var payload: [String: String] = [:]
+        if let newFileName, !newFileName.isEmpty {
+            payload["file_name"] = newFileName
+        }
+        if let newParentFolderId, !newParentFolderId.isEmpty {
+            payload["parent_folder_id"] = newParentFolderId
+        }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        _ = try await checkedRequest(useHTTPS: true, method: "PUT", path: "/documents2/\(documentId)", body: body)
     }
 
     public func takeScreenshotJPEG() async throws -> Data {
@@ -433,10 +484,15 @@ public actor DPTClient {
         )
     }
 
-    public func uploadPDF(fileURL: URL) async throws -> String {
+    public func uploadPDF(fileURL: URL, preferredParentFolderId: String? = nil) async throws -> String {
         let pdfData = try Data(contentsOf: fileURL)
         let entries = try await listAllEntries()
-        let parentFolderId = try await ensureReceivedFolder(existingEntries: entries)
+        let parentFolderId: String
+        if let preferred = preferredParentFolderId, !preferred.isEmpty {
+            parentFolderId = preferred
+        } else {
+            parentFolderId = try await ensureReceivedFolder(existingEntries: entries)
+        }
 
         let existingNamesInFolder = Set(
             entries
@@ -479,6 +535,7 @@ public actor DPTClient {
             timeout: 120
         )
 
+        _ = DPTPDFTocExtractor.storeCachedPDF(data: pdfData, documentId: created.documentId, modifiedDate: nil)
         return created.documentId
     }
 

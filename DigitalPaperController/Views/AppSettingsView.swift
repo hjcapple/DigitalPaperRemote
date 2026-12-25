@@ -25,7 +25,7 @@ public struct AppSettingsView: View {
                     Label("配对与密钥备份", systemImage: "key.viewfinder")
                 }
         }
-        .frame(width: 480, height: 320)
+        .frame(width: 480, height: 370)
         .onAppear {
             editingOwner = vm.ownerName
         }
@@ -109,6 +109,27 @@ public struct AppSettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                }
+            }
+
+            Section("远程电源控制（免触屏操作）") {
+                HStack(spacing: 10) {
+                    Button("立即休眠") {
+                        vm.pendingPowerAction = .sleep
+                    }
+                    .disabled(!vm.isConnected)
+
+                    Button("重启电子纸...") {
+                        vm.pendingPowerAction = .reboot
+                    }
+                    .disabled(!vm.isConnected)
+
+                    Button("彻底关机...", role: .destructive) {
+                        vm.pendingPowerAction = .shutdown
+                    }
+                    .disabled(!vm.isConnected)
+
+                    Spacer()
                 }
             }
         }

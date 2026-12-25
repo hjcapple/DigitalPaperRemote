@@ -130,6 +130,18 @@ struct DigitalPaperControllerApp: App {
             }
 
             CommandMenu("设备") {
+                Button("切换侧边栏为：书库") {
+                    viewModel.sidebarTab = .library
+                }
+                .keyboardShortcut("1", modifiers: [.command])
+
+                Button("切换侧边栏为：章节目录") {
+                    viewModel.sidebarTab = .toc
+                }
+                .keyboardShortcut("2", modifiers: [.command])
+
+                Divider()
+
                 Button("刷新电子纸画面") {
                     Task { await viewModel.refreshScreenImage() }
                 }
@@ -150,6 +162,20 @@ struct DigitalPaperControllerApp: App {
 
                 Button("电子纸 Wi-Fi 无线网络配置...") {
                     viewModel.showWifiSheet = true
+                }
+                .disabled(!viewModel.isConnected)
+
+                Menu("远程电源控制") {
+                    Button("立即休眠电子纸...") {
+                        viewModel.pendingPowerAction = .sleep
+                    }
+                    Button("重启电子纸...") {
+                        viewModel.pendingPowerAction = .reboot
+                    }
+                    Divider()
+                    Button("彻底关闭电子纸电源...", role: .destructive) {
+                        viewModel.pendingPowerAction = .shutdown
+                    }
                 }
                 .disabled(!viewModel.isConnected)
 
@@ -230,7 +256,20 @@ struct DigitalPaperControllerApp: App {
                 }
 
                 let docs = try await client.listAllEntries()
-                print("[SelfTest] 6. Entries count: \(docs.count)")
+                print("[SelfTest] 6. Entries count: \(docs.count) (folders=\(docs.filter { $0.isFolder }.count), docs=\(docs.filter { $0.isDocument }.count))")
+
+                if let firstView = viewing.views?.first {
+                    let entryMeta = docs.first(where: { $0.entryId == firstView.entryId })
+                    let pdfData = try await client.downloadDocumentPDF(documentId: firstView.entryId)
+                    if let cachedURL = DPTPDFTocExtractor.storeCachedPDF(
+                        data: pdfData,
+                        documentId: firstView.entryId,
+                        modifiedDate: entryMeta?.modifiedDate
+                    ) {
+                        let toc = DPTPDFTocExtractor.extractTOC(from: cachedURL)
+                        print("[SelfTest] 7. Extracted PDF TOC top-level chapters: \(toc.count)")
+                    }
+                }
 
                 await client.disconnect()
                 print("[SelfTest] ALL STANDALONE CHECKS PASSED!")
