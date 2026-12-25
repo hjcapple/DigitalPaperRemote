@@ -1,8 +1,14 @@
-# SwiftPM & Xcode build artifacts
-.build/
-.swiftpm/
+# Xcode build & user state
+build/
 DerivedData/
 xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# SwiftPM / legacy build artifacts
+.build/
+.swiftpm/
 
 # Packaged macOS application bundle
 *.app/
