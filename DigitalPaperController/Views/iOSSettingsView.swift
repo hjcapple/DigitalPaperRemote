@@ -6,7 +6,6 @@ public struct iOSSettingsView: View {
     @ObservedObject var vm: ControllerViewModel
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showKeyImporter: Bool = false
     @State private var shareItem: ShareableURLItem?
     @State private var editingOwner: String = ""
 
@@ -63,7 +62,11 @@ public struct iOSSettingsView: View {
                     }
 
                     Button {
-                        showKeyImporter = true
+                        iOSDocumentPicker.present(contentTypes: [.data, .json, .item], allowsMultipleSelection: false) { urls in
+                            if let first = urls.first {
+                                vm.importBackupFromSecurityScopedURL(first)
+                            }
+                        }
                     } label: {
                         Label("从「文件 / AirDrop」导入 .dptkey 备份...", systemImage: "square.and.arrow.down")
                     }
@@ -168,15 +171,6 @@ public struct iOSSettingsView: View {
             }
             .onAppear {
                 editingOwner = vm.ownerName
-            }
-            .fileImporter(
-                isPresented: $showKeyImporter,
-                allowedContentTypes: [.data, .json, .item],
-                allowsMultipleSelection: false
-            ) { result in
-                if case .success(let urls) = result, let first = urls.first {
-                    vm.importBackupFromSecurityScopedURL(first)
-                }
             }
             .sheet(item: $shareItem) { item in
                 iOSActivityShareSheet(items: [item.url])

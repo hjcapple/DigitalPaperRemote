@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 public struct PairingSheetView: View {
     @ObservedObject var vm: ControllerViewModel
     @FocusState private var isPINFocused: Bool
-    @State private var showKeyImporter: Bool = false
 
     public init(vm: ControllerViewModel) {
         self.vm = vm
@@ -137,7 +136,11 @@ public struct PairingSheetView: View {
                     #if os(macOS)
                     vm.importKeyBackup()
                     #else
-                    showKeyImporter = true
+                    iOSDocumentPicker.present(contentTypes: [.data, .json, .item], allowsMultipleSelection: false) { urls in
+                        if let first = urls.first {
+                            vm.importBackupFromSecurityScopedURL(first)
+                        }
+                    }
                     #endif
                 }
                 #if os(macOS)
@@ -169,14 +172,5 @@ public struct PairingSheetView: View {
         #else
         .presentationDetents([.medium, .large])
         #endif
-        .fileImporter(
-            isPresented: $showKeyImporter,
-            allowedContentTypes: [.data, .json, .item],
-            allowsMultipleSelection: false
-        ) { result in
-            if case .success(let urls) = result, let first = urls.first {
-                vm.importBackupFromSecurityScopedURL(first)
-            }
-        }
     }
 }

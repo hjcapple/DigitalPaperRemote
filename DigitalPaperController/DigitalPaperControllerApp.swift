@@ -200,6 +200,16 @@ struct DigitalPaperControllerApp: App {
                 .onAppear {
                     viewModel.start()
                 }
+                .onOpenURL { url in
+                    let ext = url.pathExtension.lowercased()
+                    if ext == "pdf" {
+                        Task {
+                            await viewModel.importSecurityScopedPDFs(urls: [url])
+                        }
+                    } else {
+                        viewModel.importBackupFromSecurityScopedURL(url)
+                    }
+                }
         }
         #endif
     }

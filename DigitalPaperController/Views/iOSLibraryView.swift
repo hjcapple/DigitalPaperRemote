@@ -18,14 +18,84 @@ public struct iOSActivityShareSheet: UIViewControllerRepresentable {
     public func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
+/// Reliable UIKit document picker presenter that avoids SwiftUI's multiple-`.fileImporter` collision
+/// and safely waits for navigation bar `UIMenu` dismissal before presenting `UIDocumentPickerViewController`.
+@MainActor
+public enum iOSDocumentPicker {
+    private static var activeCoordinator: PickerCoordinator?
+
+    public static func present(
+        contentTypes: [UTType],
+        allowsMultipleSelection: Bool,
+        onPicked: @escaping ([URL]) -> Void
+    ) {
+        Task { @MainActor in
+            // Allow any closing toolbar Menu / context transition to finish cleanly
+            try? await Task.sleep(nanoseconds: 140_000_000)
+
+            var attempts = 0
+            while attempts < 8 {
+                if let topVC = topMostPresentableViewController(), !topVC.isBeingDismissed {
+                    let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: true)
+                    picker.allowsMultipleSelection = allowsMultipleSelection
+                    let coord = PickerCoordinator { urls in
+                        activeCoordinator = nil
+                        if !urls.isEmpty {
+                            onPicked(urls)
+                        }
+                    }
+                    activeCoordinator = coord
+                    picker.delegate = coord
+                    topVC.present(picker, animated: true)
+                    return
+                }
+                attempts += 1
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        }
+    }
+
+    private static func topMostPresentableViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+
+        guard let keyWindow = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow })
+                ?? scenes.flatMap({ $0.windows }).first,
+              var top = keyWindow.rootViewController else {
+            return nil
+        }
+
+        while let presented = top.presentedViewController, !presented.isBeingDismissed {
+            top = presented
+        }
+        return top
+    }
+
+    private final class PickerCoordinator: NSObject, UIDocumentPickerDelegate {
+        let onFinish: ([URL]) -> Void
+
+        init(onFinish: @escaping ([URL]) -> Void) {
+            self.onFinish = onFinish
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onFinish(urls)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onFinish([])
+        }
+    }
+}
+
 public struct iOSLibraryView: View {
     @ObservedObject var vm: ControllerViewModel
 
     @State private var showReader: Bool = false
     @State private var showSettingsSheet: Bool = false
-    @State private var showPDFImporter: Bool = false
-    @State private var showKeyImporter: Bool = false
     @State private var shareItem: ShareableURLItem?
+    @State private var showNotConnectedImportAlert: Bool = false
 
     // Folder / File organization dialogs
     @State private var entryPendingDeletion: DPTEntry?
@@ -42,33 +112,55 @@ public struct iOSLibraryView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
-                connectionAndNowReadingSection
+            ZStack {
+                List {
+                    connectionAndNowReadingSection
 
-                scopeAndBreadcrumbSection
+                    scopeAndBreadcrumbSection
 
-                let folders = vm.subfoldersInCurrentFolder
-                let docs = vm.filteredDocuments
+                    let folders = vm.subfoldersInCurrentFolder
+                    let docs = vm.filteredDocuments
 
-                if !folders.isEmpty {
-                    Section(vm.searchQuery.isEmpty ? "文件夹" : "匹配的文件夹") {
-                        ForEach(folders) { folder in
-                            folderRow(folder)
+                    if !folders.isEmpty {
+                        Section(vm.searchQuery.isEmpty ? "文件夹" : "匹配的文件夹") {
+                            ForEach(folders) { folder in
+                                folderRow(folder)
+                            }
+                        }
+                    }
+
+                    Section(docsSectionTitle(count: docs.count)) {
+                        if docs.isEmpty {
+                            emptyDocumentsRow
+                        } else {
+                            ForEach(docs) { doc in
+                                bookRow(doc)
+                            }
                         }
                     }
                 }
+                .listStyle(.insetGrouped)
 
-                Section(docsSectionTitle(count: docs.count)) {
-                    if docs.isEmpty {
-                        emptyDocumentsRow
-                    } else {
-                        ForEach(docs) { doc in
-                            bookRow(doc)
+                // Visible progress HUD while uploading/downloading PDF over Wi-Fi
+                if vm.isBusyDocumentOp {
+                    ZStack {
+                        Color.black.opacity(0.22)
+                            .ignoresSafeArea()
+                        VStack(spacing: 14) {
+                            ProgressView()
+                                .controlSize(.large)
+                            Text(vm.statusBanner)
+                                .font(.subheadline.weight(.medium))
+                                .multilineTextAlignment(.center)
                         }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 20)
+                        .frame(maxWidth: 280)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .shadow(color: .black.opacity(0.15), radius: 12, x: 0, y: 4)
                     }
                 }
             }
-            .listStyle(.insetGrouped)
             .navigationTitle("电子纸书库")
             .searchable(text: $vm.searchQuery, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索书名或文件夹")
             .refreshable {
@@ -87,28 +179,36 @@ public struct iOSLibraryView: View {
                 }
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        triggerPDFImportFlow()
+                    } label: {
+                        Image(systemName: "doc.badge.plus")
+                            .font(.system(size: 17))
+                    }
+                    .disabled(vm.isBusyDocumentOp)
+                    .accessibilityLabel("导入 PDF 书籍")
+
                     Menu {
                         Button {
-                            showPDFImporter = true
+                            triggerPDFImportFlow()
                         } label: {
                             Label("从手机导入 PDF 并打开...", systemImage: "doc.badge.plus")
                         }
-                        .disabled(!vm.isConnected || vm.isBusyDocumentOp)
 
                         Button {
-                            newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
-                            newFolderNameInput = ""
-                            showNewFolderAlert = true
+                            if vm.isConnected {
+                                newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
+                                newFolderNameInput = ""
+                                showNewFolderAlert = true
+                            } else {
+                                showNotConnectedImportAlert = true
+                            }
                         } label: {
                             Label("新建分类文件夹...", systemImage: "folder.badge.plus")
                         }
-                        .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 18))
-                    }
 
-                    Menu {
+                        Divider()
+
                         Section("排序方式") {
                             Picker("排序方式", selection: $vm.librarySortOrder) {
                                 ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
@@ -131,7 +231,7 @@ public struct iOSLibraryView: View {
                             }
 
                             Button {
-                                showKeyImporter = true
+                                triggerKeyImportFlow()
                             } label: {
                                 Label("导入 .dptkey 密钥备份...", systemImage: "key.fill")
                             }
@@ -181,28 +281,16 @@ public struct iOSLibraryView: View {
             .sheet(item: $shareItem) { item in
                 iOSActivityShareSheet(items: [item.url])
             }
-            .fileImporter(
-                isPresented: $showPDFImporter,
-                allowedContentTypes: [.pdf],
-                allowsMultipleSelection: true
-            ) { result in
-                if case .success(let urls) = result, !urls.isEmpty {
-                    Task {
-                        await vm.importSecurityScopedPDFs(urls: urls)
-                        if vm.activeDocumentId != nil {
-                            showReader = true
-                        }
-                    }
+            .alert("尚未连接到电子纸", isPresented: $showNotConnectedImportAlert) {
+                Button("立即连接") {
+                    Task { await vm.connectAutomatically() }
                 }
-            }
-            .fileImporter(
-                isPresented: $showKeyImporter,
-                allowedContentTypes: [.data, .json, .item],
-                allowsMultipleSelection: false
-            ) { result in
-                if case .success(let urls) = result, let first = urls.first {
-                    vm.importBackupFromSecurityScopedURL(first)
+                Button("设置 IP / 配对") {
+                    showSettingsSheet = true
                 }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("请先确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且已配对，然后再导入书籍或创建文件夹。")
             }
             .confirmationDialog(
                 entryPendingDeletion?.isFolder == true
@@ -267,6 +355,31 @@ public struct iOSLibraryView: View {
                 Button("取消", role: .cancel) { entryPendingRename = nil }
             } message: { entry in
                 Text("原名称：\(entry.entryName)")
+            }
+        }
+    }
+
+    // MARK: - Picker Triggers
+
+    private func triggerPDFImportFlow() {
+        guard vm.isConnected else {
+            showNotConnectedImportAlert = true
+            return
+        }
+        iOSDocumentPicker.present(contentTypes: [.pdf], allowsMultipleSelection: true) { urls in
+            Task { @MainActor in
+                await vm.importSecurityScopedPDFs(urls: urls)
+                if vm.activeDocumentId != nil {
+                    showReader = true
+                }
+            }
+        }
+    }
+
+    private func triggerKeyImportFlow() {
+        iOSDocumentPicker.present(contentTypes: [.data, .json, .item], allowsMultipleSelection: false) { urls in
+            if let first = urls.first {
+                vm.importBackupFromSecurityScopedURL(first)
             }
         }
     }
@@ -350,7 +463,7 @@ public struct iOSLibraryView: View {
                         .controlSize(.small)
 
                         Button("导入密钥") {
-                            showKeyImporter = true
+                            triggerKeyImportFlow()
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -611,14 +724,18 @@ public struct iOSLibraryView: View {
     }
 
     private var emptyDocumentsRow: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             Text(vm.isConnected ? "当前位置暂无 PDF 文档" : "连接电子纸后将显示书库列表")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if vm.isConnected {
-                Text("可点右上角「+」从手机文件导入 PDF")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                Button {
+                    triggerPDFImportFlow()
+                } label: {
+                    Label("从手机文件导入 PDF 并打开", systemImage: "doc.badge.plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity)
