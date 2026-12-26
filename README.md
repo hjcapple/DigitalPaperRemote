@@ -15,8 +15,11 @@ A common issue on aging Sony DPT-RP1 / DPT-CP1 readers is **touchscreen failure*
 **Paper Remote brings touch-broken Digital Paper readers back to everyday reading** (and also works as a lightweight native client on healthy devices):
 
 - **Open books and turn pages remotely** — pick any PDF from your library, open it on the reader, jump chapters, and turn pages from your Mac or iPhone without touching the E‑Ink screen.
+- **No flashing or firmware modification** — works directly with unmodified stock firmware, with no rooting or bricking risk.
 - **One-time USB setup, wireless after that** — if Wi‑Fi isn’t configured on the reader yet, connect via USB to a Mac once to pair and save Wi‑Fi; then unplug the cable and connect over Wi‑Fi from both Mac and iPhone.
 - **At home, at your desk, or outdoors** — use your **iPhone over home Wi‑Fi** from the couch or bed (no computer needed), your **Mac** at a desk, or **iPhone Personal Hotspot** outdoors with zero cellular data usage.
+
+> **Hardware prerequisite:** For damaged units, this applies when **only touch input has failed** while the reader still boots normally, displays properly, and is recognized over a data-capable USB cable (healthy units work too). It cannot recover devices that fail to boot, freeze on startup, or have a broken USB port.
 
 ---
 
