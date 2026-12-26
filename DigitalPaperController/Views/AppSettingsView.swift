@@ -57,7 +57,7 @@ public struct AppSettingsView: View {
                 }
         }
         .alert(
-            confirmPowerAction?.title ?? "电源控制",
+            confirmPowerAction?.title ?? String(localized: "电源控制"),
             isPresented: Binding(
                 get: { confirmPowerAction != nil },
                 set: { if !$0 { confirmPowerAction = nil } }
@@ -220,7 +220,8 @@ public struct AppSettingsView: View {
                 if vm.isConnected && vm.wifiEnabled {
                     HStack {
                         if let cur = vm.wifiCurrentState, !cur.decodedSSID.isEmpty {
-                            Text("当前热点：\(cur.decodedSSID) (\(cur.state == "connected" ? "已连接" : (cur.state ?? "")))")
+                            let stText = (cur.state == "connected") ? String(localized: "已连接") : (cur.state ?? "")
+                            Text("当前热点：\(cur.decodedSSID) (\(stText))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
@@ -252,7 +253,8 @@ public struct AppSettingsView: View {
                         )) {
                             Text("请选择...").tag("")
                             ForEach(vm.wifiAccessPoints) { ap in
-                                Text("\(ap.decodedSSID) (\(ap.securityLabel))\(ap.state == "connected" ? " · 已连接" : "")")
+                                let suffix = (ap.state == "connected") ? String(localized: " · 已连接") : ""
+                                Text("\(ap.decodedSSID) (\(ap.securityLabel))\(suffix)")
                                     .tag(ap.id)
                             }
                         }
@@ -327,7 +329,9 @@ public struct AppSettingsView: View {
                             .font(.system(size: 20))
                             .foregroundStyle(.green)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(cred.isStandaloneStore ? "已启用本软件独立密钥库（完全不依赖官方 App）" : "当前读取外部密钥目录")
+                            Text(cred.isStandaloneStore
+                                 ? String(localized: "已启用本软件独立密钥库（完全不依赖官方 App）")
+                                 : String(localized: "当前读取外部密钥目录"))
                                 .font(.callout.weight(.medium))
                             Text(cred.sourcePath)
                                 .font(.caption2)
@@ -375,13 +379,13 @@ public struct AppSettingsView: View {
     private var deviceHeadline: String {
         switch vm.connectionState {
         case .connected(let ep):
-            return "\(vm.deviceModelName) · 已通过 \(ep.transport.rawValue) 连接"
+            return String(localized: "\(vm.deviceModelName) · 已通过 \(ep.transport.rawValue) 连接")
         case .connecting:
-            return "正在搜索并连接电子纸..."
+            return String(localized: "正在搜索并连接电子纸...")
         case .needsPairing:
-            return "检测到未配对设备 (\(vm.deviceModelName))"
+            return String(localized: "检测到未配对设备 (\(vm.deviceModelName))")
         case .disconnected, .failed:
-            return "当前未连接到电子纸"
+            return String(localized: "当前未连接到电子纸")
         }
     }
 
@@ -389,16 +393,17 @@ public struct AppSettingsView: View {
         guard vm.isConnected else { return vm.statusBanner }
         var parts: [String] = []
         if !vm.serialNumber.isEmpty {
-            parts.append("序列号 \(vm.serialNumber)")
+            parts.append(String(localized: "序列号 \(vm.serialNumber)"))
         }
         if !vm.firmwareVersion.isEmpty {
-            parts.append("固件 \(vm.firmwareVersion)")
+            parts.append(String(localized: "固件 \(vm.firmwareVersion)"))
         }
         if let bat = vm.battery, let lvl = bat.levelInt {
-            parts.append("电量 \(lvl)%\(bat.isCharging ? " 充电中" : "")")
+            let chg = bat.isCharging ? String(localized: " 充电中") : ""
+            parts.append(String(localized: "电量 \(lvl)%\(chg)"))
         }
         if let st = vm.storage, let avail = st.availableBytes, let cap = st.capacityBytes {
-            parts.append("可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))")
+            parts.append(String(localized: "可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))"))
         }
         return parts.joined(separator: " · ")
     }

@@ -49,15 +49,15 @@ public enum DPTAuthError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .credentialsNotFound:
-            return "尚未找到该电子纸的配对密钥。请发起 PIN 码独立配对，或导入已备份的 .dptkey 密钥文件。"
+            return String(localized: "尚未找到该电子纸的配对密钥。请发起 PIN 码独立配对，或导入已备份的 .dptkey 密钥文件。")
         case .invalidPrivateKey(let detail):
-            return "无法解析 RSA 私钥: \(detail)"
+            return String(localized: "无法解析 RSA 私钥: \(detail)")
         case .keyGenerationFailed(let detail):
-            return "生成 RSA-2048 密钥对失败: \(detail)"
+            return String(localized: "生成 RSA-2048 密钥对失败: \(detail)")
         case .signingFailed(let detail):
-            return "RSA-SHA256 签名失败: \(detail)"
+            return String(localized: "RSA-SHA256 签名失败: \(detail)")
         case .backupImportFailed(let detail):
-            return "导入配对密钥失败: \(detail)"
+            return String(localized: "导入配对密钥失败: \(detail)")
         }
     }
 }
@@ -286,12 +286,12 @@ public enum DPTAuthStore {
     public static func importBackup(from url: URL) throws -> DPTCredentials {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else {
-            throw DPTAuthError.backupImportFailed("文件或目录不存在")
+            throw DPTAuthError.backupImportFailed(String(localized: "文件或目录不存在"))
         }
 
         if isDir.boolValue {
             guard let loaded = loadFromDirectory(url, isStandalone: false) else {
-                throw DPTAuthError.backupImportFailed("所选目录中未找到有效的 deviceid.dat 和 privatekey.dat")
+                throw DPTAuthError.backupImportFailed(String(localized: "所选目录中未找到有效的 deviceid.dat 和 privatekey.dat"))
             }
             return try saveToStandaloneStore(
                 clientId: loaded.clientId,
@@ -304,7 +304,7 @@ public enum DPTAuthStore {
             let data = try Data(contentsOf: url)
             let bundle = try JSONDecoder().decode(DPTKeyBackupBundle.self, from: data)
             guard !bundle.clientId.isEmpty, bundle.privateKeyPEM.contains("PRIVATE KEY") else {
-                throw DPTAuthError.backupImportFailed("备份文件格式无效")
+                throw DPTAuthError.backupImportFailed(String(localized: "备份文件格式无效"))
             }
             return try saveToStandaloneStore(
                 clientId: bundle.clientId,

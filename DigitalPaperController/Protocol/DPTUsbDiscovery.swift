@@ -37,11 +37,11 @@ public struct DPTConnectionEndpoint: Equatable, Sendable, Identifiable, Hashable
         switch transport {
         case .usb:
             if let iface = bsdInterface {
-                return "USB 数据线直连 (\(iface))"
+                return String(localized: "USB 数据线直连 (\(iface))")
             }
-            return "USB 数据线直连"
+            return String(localized: "USB 数据线直连")
         case .wifi:
-            return "Wi-Fi 无线 (\(host))"
+            return String(localized: "Wi-Fi 无线 (\(host))")
         }
     }
 }

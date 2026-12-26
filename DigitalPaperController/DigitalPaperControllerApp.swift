@@ -133,7 +133,7 @@ struct DigitalPaperControllerApp: App {
             }
 
             CommandGroup(after: .sidebar) {
-                Button(viewModel.showTOCInspector ? "隐藏本书章节目录" : "显示本书章节目录") {
+                Button(viewModel.showTOCInspector ? String(localized: "隐藏本书章节目录") : String(localized: "显示本书章节目录")) {
                     viewModel.showTOCInspector.toggle()
                 }
                 .keyboardShortcut("t", modifiers: [.command])

@@ -112,11 +112,11 @@ public struct InteractiveScreenView: View {
     }
 
     private var leftBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? "上一页" : "下一页"
+        vm.readingDirection == .leftToRight ? String(localized: "上一页") : String(localized: "下一页")
     }
 
     private var rightBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? "下一页" : "上一页"
+        vm.readingDirection == .leftToRight ? String(localized: "下一页") : String(localized: "上一页")
     }
 
     private var showLeftBadge: Bool {
@@ -296,8 +296,8 @@ public struct InteractiveScreenView: View {
 
             VStack(spacing: 6) {
                 Text(vm.readingDirection == .leftToRight
-                     ? "鼠标左键点左侧：上一页  ·  点右侧：下一页"
-                     : "日漫模式 · 鼠标左键点左侧：下一页  ·  点右侧：上一页")
+                     ? String(localized: "鼠标左键点左侧：上一页  ·  点右侧：下一页")
+                     : String(localized: "日漫模式 · 鼠标左键点左侧：下一页  ·  点右侧：上一页"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Text("在任意位置点「鼠标右键」固定返回上一页；支持键盘 ← → / 空格 翻页")

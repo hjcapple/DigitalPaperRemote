@@ -10,15 +10,15 @@ public enum DPTClientError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .notConnected:
-            return "尚未连接到索尼电子纸设备"
+            return String(localized: "尚未连接到索尼电子纸设备")
         case .invalidURL(let url):
-            return "无效的请求地址: \(url)"
+            return String(localized: "无效的请求地址: \(url)")
         case .httpError(let status, let path, let message):
-            return "设备接口返回错误 (\(status)) [\(path)]: \(message)"
+            return String(localized: "设备接口返回错误 (\(status)) [\(path)]: \(message)")
         case .authenticationFailed(let detail):
-            return "设备身份认证失败: \(detail)"
+            return String(localized: "设备身份认证失败: \(detail)")
         case .pairingRequired(_, let info):
-            return "检测到电子纸 \(info.modelName ?? "DPT") (\(info.serialNumber ?? ""))，需要完成首次配对。"
+            return String(localized: "检测到电子纸 \(info.modelName ?? "DPT") (\(info.serialNumber ?? ""))，需要完成首次配对。")
         }
     }
 }

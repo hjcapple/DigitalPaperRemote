@@ -139,8 +139,8 @@ public struct MainWindowView: View {
         // Delete Entry Confirmation
         .confirmationDialog(
             entryPendingDeletion?.isFolder == true
-                ? "确定要删除此文件夹及其内部所有文件吗？"
-                : "确定要从电子纸删除此文档吗？",
+                ? String(localized: "确定要删除此文件夹及其内部所有文件吗？")
+                : String(localized: "确定要从电子纸删除此文档吗？"),
             isPresented: Binding(
                 get: { entryPendingDeletion != nil },
                 set: { if !$0 { entryPendingDeletion = nil } }
@@ -148,7 +148,7 @@ public struct MainWindowView: View {
             presenting: entryPendingDeletion
         ) { entry in
             Button(
-                entry.isFolder ? "删除文件夹「\(entry.entryName)」" : "从设备删除《\(entry.entryName)》",
+                entry.isFolder ? String(localized: "删除文件夹「\(entry.entryName)」") : String(localized: "从设备删除《\(entry.entryName)》"),
                 role: .destructive
             ) {
                 Task { await vm.deleteEntryFromDevice(entry) }
@@ -177,7 +177,7 @@ public struct MainWindowView: View {
         }
         // Rename Entry Prompt Alert
         .alert(
-            entryPendingRename?.isFolder == true ? "重命名文件夹" : "重命名文档",
+            entryPendingRename?.isFolder == true ? String(localized: "重命名文件夹") : String(localized: "重命名文档"),
             isPresented: Binding(
                 get: { entryPendingRename != nil },
                 set: { if !$0 { entryPendingRename = nil } }
@@ -209,7 +209,7 @@ public struct MainWindowView: View {
                     set: { vm.selectViewingPane(at: $0) }
                 )) {
                     ForEach(Array(vm.viewingPanes.enumerated()), id: \.offset) { idx, pane in
-                        Text(pane.position == "right" ? "右侧文档" : "左侧文档").tag(idx)
+                        Text(pane.position == "right" ? String(localized: "右侧文档") : String(localized: "左侧文档")).tag(idx)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -222,7 +222,7 @@ public struct MainWindowView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Toggle(isOn: $vm.autoMirrorScreen) {
                 Label(
-                    vm.autoMirrorScreen ? "同步画面" : "纯触控板",
+                    vm.autoMirrorScreen ? String(localized: "同步画面") : String(localized: "纯触控板"),
                     systemImage: vm.autoMirrorScreen ? "eye.fill" : "hand.tap.fill"
                 )
             }
@@ -336,7 +336,7 @@ public struct MainWindowView: View {
             } else {
                 List(selection: $vm.selectedSidebarEntryId) {
                     if !folders.isEmpty {
-                        Section(vm.searchQuery.isEmpty ? "文件夹" : "匹配的文件夹") {
+                        Section(vm.searchQuery.isEmpty ? String(localized: "文件夹") : String(localized: "匹配的文件夹")) {
                             ForEach(folders) { folder in
                                 FolderLibraryRow(
                                     folder: folder,
@@ -410,7 +410,7 @@ public struct MainWindowView: View {
                         .padding(4)
 
                     Label(
-                        vm.libraryScope == .folders ? "松开导入 PDF 到当前文件夹" : "松开导入 PDF 到电子纸",
+                        vm.libraryScope == .folders ? String(localized: "松开导入 PDF 到当前文件夹") : String(localized: "松开导入 PDF 到电子纸"),
                         systemImage: "arrow.down.doc.fill"
                     )
                     .font(.callout.weight(.semibold))
@@ -509,12 +509,12 @@ public struct MainWindowView: View {
 
     private func sectionHeaderTitle(foldersEmpty: Bool, docCount: Int) -> String {
         if !vm.searchQuery.isEmpty {
-            return "匹配的文档 (\(docCount))"
+            return String(localized: "匹配的文档 (\(docCount))")
         }
         if vm.libraryScope == .folders {
-            return "当前文件夹文档 (\(docCount))"
+            return String(localized: "当前文件夹文档 (\(docCount))")
         }
-        return "全部文档 (\(docCount))"
+        return String(localized: "全部文档 (\(docCount))")
     }
 
     @ViewBuilder
@@ -683,7 +683,7 @@ public struct MainWindowView: View {
                     Image(systemName: "doc.questionmark")
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(.tertiary)
-                    Text(vm.tocItems.isEmpty ? "此 PDF 未识别到章节目录" : "没有匹配的章节")
+                    Text(vm.tocItems.isEmpty ? String(localized: "此 PDF 未识别到章节目录") : String(localized: "没有匹配的章节"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -713,8 +713,8 @@ public struct MainWindowView: View {
                 .foregroundStyle(.tertiary)
             Text(
                 !vm.isConnected
-                    ? "尚未连接到索尼电子纸"
-                    : (vm.libraryScope == .folders && vm.searchQuery.isEmpty ? "此文件夹为空" : "没有匹配的条目")
+                    ? String(localized: "尚未连接到索尼电子纸")
+                    : (vm.libraryScope == .folders && vm.searchQuery.isEmpty ? String(localized: "此文件夹为空") : String(localized: "没有匹配的条目"))
             )
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
@@ -821,7 +821,7 @@ public struct MainWindowView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: vm.readingDirection == .leftToRight ? "arrow.right.square" : "arrow.left.square.fill")
-                        Text(vm.readingDirection == .leftToRight ? "常规翻页" : "日漫翻页")
+                        Text(vm.readingDirection == .leftToRight ? String(localized: "常规翻页") : String(localized: "日漫翻页"))
                             .font(.caption)
                     }
                 }
@@ -980,13 +980,13 @@ public struct MainWindowView: View {
             }
             return str
         case .connecting:
-            return "正在连接..."
+            return String(localized: "正在连接...")
         case .needsPairing:
-            return "待配对 (\(vm.deviceModelName))"
+            return String(localized: "待配对 (\(vm.deviceModelName))")
         case .disconnected:
-            return "未连接"
+            return String(localized: "未连接")
         case .failed:
-            return "未检测到连接"
+            return String(localized: "未检测到连接")
         }
     }
 

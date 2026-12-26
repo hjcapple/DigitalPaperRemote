@@ -12,13 +12,13 @@ public enum DPTPairingError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .connectionFailed(let msg):
-            return "无法连接到电子纸配对端口: \(msg)"
+            return String(localized: "无法连接到电子纸配对端口: \(msg)")
         case .protocolMismatch(let msg):
-            return "配对协议握手异常: \(msg)"
+            return String(localized: "配对协议握手异常: \(msg)")
         case .wrongPIN:
-            return "PIN 码不正确，请核对电子纸屏幕上显示的 PIN 数字后重试。"
+            return String(localized: "PIN 码不正确，请核对电子纸屏幕上显示的 PIN 数字后重试。")
         case .cryptoFailed(let msg):
-            return "配对加密校验失败: \(msg)"
+            return String(localized: "配对加密校验失败: \(msg)")
         }
     }
 }

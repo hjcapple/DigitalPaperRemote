@@ -131,7 +131,7 @@ public struct iOSMainTabView: View {
             }
         }
         .alert(
-            vm.pendingPowerAction?.title ?? "电源控制",
+            vm.pendingPowerAction?.title ?? String(localized: "电源控制"),
             isPresented: Binding(
                 get: { vm.pendingPowerAction != nil },
                 set: { if !$0 { vm.pendingPowerAction = nil } }
@@ -183,7 +183,7 @@ public struct iOSLibraryView: View {
                     let docs = vm.filteredDocuments
 
                     if !folders.isEmpty {
-                        Section(vm.searchQuery.isEmpty ? "文件夹" : "匹配的文件夹") {
+                        Section(vm.searchQuery.isEmpty ? String(localized: "文件夹") : String(localized: "匹配的文件夹")) {
                             ForEach(folders) { folder in
                                 folderRow(folder)
                             }
@@ -302,15 +302,18 @@ public struct iOSLibraryView: View {
             }
             .confirmationDialog(
                 entryPendingDeletion?.isFolder == true
-                    ? "确定删除此文件夹及其内所有文档吗？"
-                    : "确定从电子纸删除此文档吗？",
+                    ? String(localized: "确定删除此文件夹及其内所有文档吗？")
+                    : String(localized: "确定从电子纸删除此文档吗？"),
                 isPresented: Binding(
                     get: { entryPendingDeletion != nil },
                     set: { if !$0 { entryPendingDeletion = nil } }
                 ),
                 presenting: entryPendingDeletion
             ) { entry in
-                Button(entry.isFolder ? "删除文件夹「\(entry.entryName)」" : "删除《\(entry.entryName)》", role: .destructive) {
+                Button(
+                    entry.isFolder ? String(localized: "删除文件夹「\(entry.entryName)」") : String(localized: "删除《\(entry.entryName)》"),
+                    role: .destructive
+                ) {
                     Task { await vm.deleteEntryFromDevice(entry) }
                     entryPendingDeletion = nil
                 }
@@ -331,7 +334,7 @@ public struct iOSLibraryView: View {
                 }
             }
             .alert(
-                entryPendingRename?.isFolder == true ? "重命名文件夹" : "重命名文档",
+                entryPendingRename?.isFolder == true ? String(localized: "重命名文件夹") : String(localized: "重命名文档"),
                 isPresented: Binding(
                     get: { entryPendingRename != nil },
                     set: { if !$0 { entryPendingRename = nil } }
@@ -697,7 +700,7 @@ public struct iOSLibraryView: View {
 
     private var emptyDocumentsRow: some View {
         VStack(spacing: 10) {
-            Text(vm.isConnected ? "当前位置暂无 PDF 文档" : "连接电子纸后将显示书库列表")
+            Text(vm.isConnected ? String(localized: "当前位置暂无 PDF 文档") : String(localized: "连接电子纸后将显示书库列表"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if vm.isConnected {
@@ -746,9 +749,11 @@ public struct iOSLibraryView: View {
 
     private func docsSectionTitle(count: Int) -> String {
         if !vm.searchQuery.isEmpty {
-            return "匹配的书籍 (\(count))"
+            return String(localized: "匹配的书籍 (\(count))")
         }
-        return vm.libraryScope == .folders ? "当前文件夹书籍 (\(count))" : "全部书籍 (\(count))"
+        return vm.libraryScope == .folders
+            ? String(localized: "当前文件夹书籍 (\(count))")
+            : String(localized: "全部书籍 (\(count))")
     }
 
     private func cleanBookName(_ raw: String) -> String {

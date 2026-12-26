@@ -44,7 +44,8 @@ public struct WifiSetupSheetView: View {
                 HStack(spacing: 8) {
                     Image(systemName: st == "connected" ? "checkmark.circle.fill" : "dot.radiowaves.left.and.right")
                         .foregroundStyle(st == "connected" ? .green : .orange)
-                    Text("当前状态：\(cur.decodedSSID) (\(st == "connected" ? "已连接" : st))")
+                    let stText = (st == "connected") ? String(localized: "已连接") : st
+                    Text("当前状态：\(cur.decodedSSID) (\(stText))")
                         .font(.subheadline.weight(.medium))
                     if let band = cur.frequencyBand, !band.isEmpty {
                         Text(band.uppercased())
@@ -80,7 +81,7 @@ public struct WifiSetupSheetView: View {
                             .foregroundStyle(selectedAP?.id == ap.id ? Color.accentColor : .secondary)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(ap.decodedSSID.isEmpty ? "(隐藏网络)" : ap.decodedSSID)
+                            Text(ap.decodedSSID.isEmpty ? String(localized: "(隐藏网络)") : ap.decodedSSID)
                                 .font(.body.weight(selectedAP?.id == ap.id || ap.state == "connected" ? .semibold : .regular))
                                 .foregroundStyle(selectedAP?.id == ap.id ? Color.accentColor : .primary)
                             Text("\(ap.securityLabel)\(ap.frequencyBand != nil ? " · \(ap.frequencyBand!)" : "")")

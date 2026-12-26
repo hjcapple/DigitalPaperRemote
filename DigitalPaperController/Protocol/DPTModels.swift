@@ -284,9 +284,9 @@ public struct DPTWifiAccessPoint: Codable, Identifiable, Equatable, Sendable {
 
     public var securityLabel: String {
         switch (security ?? "nonsec").lowercased() {
-        case "nonsec", "none", "": return "开放网络"
+        case "nonsec", "none", "": return String(localized: "开放网络")
         case "psk": return "WPA/WPA2-PSK"
-        case "eap": return "企业级 802.1X"
+        case "eap": return String(localized: "企业级 802.1X")
         default: return security ?? ""
         }
     }
@@ -313,11 +313,11 @@ public enum DPTStandbyTimeout: String, CaseIterable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
-        case .fiveMinutes: return "5 分钟"
-        case .tenMinutes: return "10 分钟"
-        case .thirtyMinutes: return "30 分钟"
-        case .sixtyMinutes: return "60 分钟"
-        case .never: return "从不休眠 (推荐插线阅读)"
+        case .fiveMinutes: return String(localized: "5 分钟")
+        case .tenMinutes: return String(localized: "10 分钟")
+        case .thirtyMinutes: return String(localized: "30 分钟")
+        case .sixtyMinutes: return String(localized: "60 分钟")
+        case .never: return String(localized: "从不休眠 (推荐插线阅读)")
         }
     }
 }
@@ -330,8 +330,8 @@ public enum ReadingDirection: String, CaseIterable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
-        case .leftToRight: return "常规 (点右下一页)"
-        case .rightToLeft: return "日漫/古籍 (点左下一页)"
+        case .leftToRight: return String(localized: "常规 (点右下一页)")
+        case .rightToLeft: return String(localized: "日漫/古籍 (点左下一页)")
         }
     }
 }
@@ -363,20 +363,20 @@ public enum DPTPowerAction: String, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .sleep: return "使电子纸进入休眠"
-        case .reboot: return "重启电子纸"
-        case .shutdown: return "彻底关闭电子纸电源"
+        case .sleep: return String(localized: "使电子纸进入休眠")
+        case .reboot: return String(localized: "重启电子纸")
+        case .shutdown: return String(localized: "彻底关闭电子纸电源")
         }
     }
 
     public var confirmationMessage: String {
         switch self {
         case .sleep:
-            return "休眠后墨水屏将锁定以节省电量；后续如需继续翻页阅读，需按一下机身顶部的实体电源键唤醒。"
+            return String(localized: "休眠后墨水屏将锁定以节省电量；后续如需继续翻页阅读，需按一下机身顶部的实体电源键唤醒。")
         case .reboot:
-            return "电子纸将立即重新启动，大约 30~45 秒重启完成后如果插着数据线会自动重新连接。"
+            return String(localized: "电子纸将立即重新启动，大约 30~45 秒重启完成后如果插着数据线会自动重新连接。")
         case .shutdown:
-            return "电子纸将彻底关机断电；下次使用需长按机身顶部的实体电源键开机。"
+            return String(localized: "电子纸将彻底关机断电；下次使用需长按机身顶部的实体电源键开机。")
         }
     }
 }

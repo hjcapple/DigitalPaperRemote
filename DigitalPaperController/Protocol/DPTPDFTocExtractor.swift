@@ -59,7 +59,7 @@ public enum DPTPDFTocExtractor {
         for idx in 0..<count {
             guard let child = parent.child(at: idx) else { continue }
             let rawTitle = (child.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let title = rawTitle.isEmpty ? "未命名章节" : rawTitle
+            let title = rawTitle.isEmpty ? String(localized: "未命名章节") : rawTitle
 
             let pageNum = resolvePageNumber(for: child, in: doc)
             let subItems = parseChildren(of: child, in: doc, level: level + 1)

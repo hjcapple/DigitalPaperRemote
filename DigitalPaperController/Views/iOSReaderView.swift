@@ -22,11 +22,11 @@ public struct iOSReaderView: View {
     }
 
     private var leftBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? "上一页" : "下一页"
+        vm.readingDirection == .leftToRight ? String(localized: "上一页") : String(localized: "下一页")
     }
 
     private var rightBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? "下一页" : "上一页"
+        vm.readingDirection == .leftToRight ? String(localized: "下一页") : String(localized: "上一页")
     }
 
     public var body: some View {
@@ -47,7 +47,7 @@ public struct iOSReaderView: View {
                 } label: {
                     Image(systemName: vm.autoMirrorScreen ? "eye.fill" : "hand.tap.fill")
                 }
-                .accessibilityLabel(vm.autoMirrorScreen ? "切换为纯遥控板" : "切换为画面同步")
+                .accessibilityLabel(vm.autoMirrorScreen ? String(localized: "切换为纯遥控板") : String(localized: "切换为画面同步"))
 
                 Button {
                     showTOCSheet = true
@@ -83,7 +83,9 @@ public struct iOSReaderView: View {
                         vm.readingDirection = (vm.readingDirection == .leftToRight) ? .rightToLeft : .leftToRight
                     } label: {
                         Label(
-                            vm.readingDirection == .leftToRight ? "切换为日漫方向 (点左下一页)" : "切换为常规方向 (点右下一页)",
+                            vm.readingDirection == .leftToRight
+                                ? String(localized: "切换为日漫方向 (点左下一页)")
+                                : String(localized: "切换为常规方向 (点右下一页)"),
                             systemImage: "arrow.left.arrow.right"
                         )
                     }
@@ -301,8 +303,8 @@ public struct iOSReaderView: View {
 
             VStack(spacing: 6) {
                 Text(vm.readingDirection == .leftToRight
-                     ? "轻点左半屏：上一页  ·  轻点右半屏：下一页"
-                     : "日漫模式 · 轻点左半屏：下一页  ·  轻点右半屏：上一页")
+                     ? String(localized: "轻点左半屏：上一页  ·  轻点右半屏：下一页")
+                     : String(localized: "日漫模式 · 轻点左半屏：下一页  ·  轻点右半屏：上一页"))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
                 Text("支持左右滑动手势翻页；点右上角眼睛图标开启画面同步")
@@ -458,7 +460,7 @@ private struct iOSTOCSheetView: View {
                         Image(systemName: "list.bullet.indent")
                             .font(.system(size: 32, weight: .light))
                             .foregroundStyle(.tertiary)
-                        Text(vm.tocItems.isEmpty ? "本书未识别到章节目录" : "没有匹配的章节")
+                        Text(vm.tocItems.isEmpty ? String(localized: "本书未识别到章节目录") : String(localized: "没有匹配的章节"))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }

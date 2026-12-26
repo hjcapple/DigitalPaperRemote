@@ -63,7 +63,7 @@ public struct iOSSettingsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(vm.isConnected ? "\(vm.deviceModelName) 已连接" : "尚未连接到电子纸")
+                    Text(vm.isConnected ? String(localized: "\(vm.deviceModelName) 已连接") : String(localized: "尚未连接到电子纸"))
                         .font(.subheadline.weight(.semibold))
                     Text(deviceDetailStatusLine)
                         .font(.caption)
@@ -173,7 +173,8 @@ public struct iOSSettingsView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.shield.fill")
                         .foregroundStyle(.green)
-                    Text("已保存配对密钥 (\(cred.workspaceSerial ?? "已就绪"))")
+                    let snText = cred.workspaceSerial ?? String(localized: "已就绪")
+                    Text("已保存配对密钥 (\(snText))")
                         .font(.subheadline)
                 }
             } else {
@@ -256,15 +257,16 @@ public struct iOSSettingsView: View {
         guard vm.isConnected else { return vm.statusBanner }
         var items: [String] = []
         if let bat = vm.battery, let lvl = bat.levelInt {
-            items.append("电量 \(lvl)%\(bat.isCharging ? "⚡" : "")")
+            let bolt = bat.isCharging ? "⚡" : ""
+            items.append(String(localized: "电量 \(lvl)%\(bolt)"))
         }
         if let st = vm.storage, let avail = st.availableBytes {
-            items.append("可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file))")
+            items.append(String(localized: "可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file))"))
         }
         if !vm.firmwareVersion.isEmpty {
-            items.append("固件 \(vm.firmwareVersion)")
+            items.append(String(localized: "固件 \(vm.firmwareVersion)"))
         }
-        return items.isEmpty ? "已就绪" : items.joined(separator: " · ")
+        return items.isEmpty ? String(localized: "已就绪") : items.joined(separator: " · ")
     }
 }
 #endif

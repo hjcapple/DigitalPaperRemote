@@ -42,10 +42,10 @@ public final class ControllerViewModel: ObservableObject {
 
         public var label: String {
             switch self {
-            case .recentlyRead: return "按最近阅读"
-            case .nameAsc: return "按书名排序"
-            case .recentlyModified: return "按修改时间"
-            case .pageCountDesc: return "按总页数"
+            case .recentlyRead: return String(localized: "按最近阅读")
+            case .nameAsc: return String(localized: "按书名排序")
+            case .recentlyModified: return String(localized: "按修改时间")
+            case .pageCountDesc: return String(localized: "按总页数")
             }
         }
     }
@@ -58,8 +58,8 @@ public final class ControllerViewModel: ObservableObject {
 
         public var label: String {
             switch self {
-            case .allBooks: return "全部书籍"
-            case .folders: return "按文件夹"
+            case .allBooks: return String(localized: "全部书籍")
+            case .folders: return String(localized: "按文件夹")
             }
         }
     }
@@ -81,7 +81,7 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var orientation: String = "portlait"
 
     @Published public var activeDocumentId: String?
-    @Published public var activeDocumentTitle: String = "未打开文档"
+    @Published public var activeDocumentTitle: String = String(localized: "未打开文档")
     @Published public var activeDocumentPath: String = ""
     @Published public var currentPage: Int = 1
     @Published public var totalPages: Int = 1
@@ -122,7 +122,7 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var screenImage: PlatformImage?
     @Published public var isRefreshingScreen: Bool = false
     @Published public var isBusyDocumentOp: Bool = false
-    @Published public var statusBanner: String = "准备连接索尼电子纸..."
+    @Published public var statusBanner: String = String(localized: "准备连接索尼电子纸...")
     @Published public var lastActionLatencyMs: Int?
     @Published public var clickFlash: ClickFlashSide?
 
@@ -130,7 +130,7 @@ public final class ControllerViewModel: ObservableObject {
 
     @Published public var showPairingSheet: Bool = false
     @Published public var pairingStage: PairingStage = .idle
-    @Published public var pairingStatusMessage: String = "正在检测电子纸设备..."
+    @Published public var pairingStatusMessage: String = String(localized: "正在检测电子纸设备...")
     @Published public var pairingPINInput: String = ""
     @Published public var pairingErrorMessage: String?
 
@@ -245,7 +245,7 @@ public final class ControllerViewModel: ObservableObject {
         case .connected(let ep):
             var parts: [String] = []
             if activeDocumentId != nil {
-                parts.append("第 \(currentPage) / \(totalPages) 页")
+                parts.append(String(localized: "第 \(currentPage) / \(totalPages) 页"))
             }
             var devPart = "\(deviceModelName) (\(ep.transport.rawValue)"
             if let lvl = battery?.levelInt {
@@ -260,9 +260,9 @@ public final class ControllerViewModel: ObservableObject {
         case .connecting(let msg):
             return msg
         case .needsPairing:
-            return "设备尚未配对，请完成 PIN 码配对"
+            return String(localized: "设备尚未配对，请完成 PIN 码配对")
         case .disconnected:
-            return "未连接设备"
+            return String(localized: "未连接设备")
         case .failed:
             return statusBanner
         }
@@ -337,7 +337,7 @@ public final class ControllerViewModel: ObservableObject {
             }
         }
         trail.reverse()
-        return [("root", "根目录")] + trail
+        return [("root", String(localized: "根目录"))] + trail
     }
 
     public func childCount(inFolder folderId: String) -> Int {
@@ -345,7 +345,7 @@ public final class ControllerViewModel: ObservableObject {
     }
 
     public func validMoveTargets(for entry: DPTEntry) -> [(id: String, title: String)] {
-        var targets: [(id: String, title: String)] = [("root", "Document/ (根目录)")]
+        var targets: [(id: String, title: String)] = [("root", String(localized: "Document/ (根目录)"))]
         for folder in allFolders {
             if entry.isFolder {
                 if folder.entryId == entry.entryId { continue }
@@ -487,17 +487,17 @@ public final class ControllerViewModel: ObservableObject {
         if showPairingSheet { return }
         if case .connecting = connectionState { return }
         #if os(macOS)
-        connectionState = .connecting("正在检测 USB / Wi-Fi 上的索尼电子纸...")
+        connectionState = .connecting(String(localized: "正在检测 USB / Wi-Fi 上的索尼电子纸..."))
         #else
-        connectionState = .connecting("正在局域网 Wi-Fi 中搜索索尼电子纸...")
+        connectionState = .connecting(String(localized: "正在局域网 Wi-Fi 中搜索索尼电子纸..."))
         #endif
-        statusBanner = "正在连接索尼电子纸..."
+        statusBanner = String(localized: "正在连接索尼电子纸...")
 
         let credDir = customCredentialDir.isEmpty ? nil : customCredentialDir
         let candidates = await discoverCandidateEndpoints()
 
         for ep in candidates {
-            connectionState = .connecting("正在通过 \(ep.displaySummary) 连接...")
+            connectionState = .connecting(String(localized: "正在通过 \(ep.displaySummary) 连接..."))
             do {
                 let regInfo = try await client.connect(
                     to: ep,
@@ -508,7 +508,7 @@ public final class ControllerViewModel: ObservableObject {
                 self.serialNumber = regInfo.serialNumber ?? ep.usbSerialNumber ?? ""
                 self.activeCredentialInfo = await client.activeCredentials()
                 self.connectionState = .connected(ep)
-                self.statusBanner = "已连接 \(self.deviceModelName) · \(ep.displaySummary)"
+                self.statusBanner = String(localized: "已连接 \(self.deviceModelName) · \(ep.displaySummary)")
 
                 await refreshAllState(includeScreenshot: autoMirrorScreen)
                 return
@@ -516,7 +516,7 @@ public final class ControllerViewModel: ObservableObject {
                 self.deviceModelName = info.modelName ?? targetEp.productName
                 self.serialNumber = info.serialNumber ?? targetEp.usbSerialNumber ?? ""
                 self.connectionState = .needsPairing(targetEp, info)
-                self.statusBanner = "检测到未配对的电子纸 \(self.deviceModelName)，请完成首次 PIN 码配对"
+                self.statusBanner = String(localized: "检测到未配对的电子纸 \(self.deviceModelName)，请完成首次 PIN 码配对")
                 await openPairingWizard(preferredEndpoint: targetEp)
                 return
             } catch {
@@ -525,11 +525,11 @@ public final class ControllerViewModel: ObservableObject {
         }
 
         #if os(macOS)
-        connectionState = .failed("未检测到设备。请确认数据线已连接或与电子纸处于同一 Wi-Fi 且设备已开机。")
-        statusBanner = "连接失败：请检查数据线 / Wi-Fi，或按一下电子纸顶部电源键唤醒。"
+        connectionState = .failed(String(localized: "未检测到设备。请确认数据线已连接或与电子纸处于同一 Wi-Fi 且设备已开机。"))
+        statusBanner = String(localized: "连接失败：请检查数据线 / Wi-Fi，或按一下电子纸顶部电源键唤醒。")
         #else
-        connectionState = .failed("未在当前 Wi-Fi 找到电子纸。请确认手机与电子纸处于同一局域网且电子纸 Wi-Fi 已开启。")
-        statusBanner = "未连接：请确认电子纸已连入同一 Wi-Fi 并处于唤醒状态，或在设置中输入设备 IP。"
+        connectionState = .failed(String(localized: "未在当前 Wi-Fi 找到电子纸。请确认手机与电子纸处于同一局域网且电子纸 Wi-Fi 已开启。"))
+        statusBanner = String(localized: "未连接：请确认电子纸已连入同一 Wi-Fi 并处于唤醒状态，或在设置中输入设备 IP。")
         #endif
     }
 
@@ -542,7 +542,7 @@ public final class ControllerViewModel: ObservableObject {
             if !alive {
                 await client.disconnect()
                 connectionState = .disconnected
-                statusBanner = "连接已断开，正在尝试自动重连..."
+                statusBanner = String(localized: "连接已断开，正在尝试自动重连...")
                 await connectAutomatically()
             } else if !isDrainingPageTurns && !isSyncingPostTurn && pendingPageTarget == nil {
                 await refreshDeviceMetadata()
@@ -581,7 +581,7 @@ public final class ControllerViewModel: ObservableObject {
         }
 
         pairingStage = .searchingDevice
-        pairingStatusMessage = "正在检测电子纸并发起 PIN 码配对请求..."
+        pairingStatusMessage = String(localized: "正在检测电子纸并发起 PIN 码配对请求...")
         pairingErrorMessage = nil
 
         var targets: [DPTConnectionEndpoint] = []
@@ -600,7 +600,7 @@ public final class ControllerViewModel: ObservableObject {
                     self.activePairingSession = session
                     let model = session.deviceInfo.modelName ?? ep.productName
                     let sn = session.deviceInfo.serialNumber ?? ep.usbSerialNumber ?? ""
-                    let title = sn.isEmpty ? model : "\(model) (序列号 \(sn))"
+                    let title = sn.isEmpty ? model : String(localized: "\(model) (序列号 \(sn))")
                     self.pairingStage = .awaitingPIN(deviceTitle: title)
                     return
                 } catch {
@@ -610,7 +610,7 @@ public final class ControllerViewModel: ObservableObject {
             }
         }
 
-        self.pairingStage = .failed("未检测到可配对的电子纸设备。请检查 USB 数据线已插好，且电子纸处于开机状态。")
+        self.pairingStage = .failed(String(localized: "未检测到可配对的电子纸设备。请检查连接正常且电子纸处于开机状态。"))
     }
 
     public func submitPairingPIN() async {
@@ -634,14 +634,14 @@ public final class ControllerViewModel: ObservableObject {
             self.customCredentialDir = ""
             self.showPairingSheet = false
             self.pairingStage = .idle
-            self.statusBanner = "独立配对成功！正在连接并初始化电子纸..."
+            self.statusBanner = String(localized: "独立配对成功！正在连接并初始化电子纸...")
 
             // Connect with the newly registered RSA-2048 credentials & ensure initial setup flag is set
             await connectAutomatically(explicitCredentials: newCred)
             if isConnected {
                 try? await client.ensureInitializedAndSyncClock()
                 await refreshAllState(includeScreenshot: autoMirrorScreen)
-                self.statusBanner = "已完成独立配对与初始化，密钥已安全保存在本应用独立库中"
+                self.statusBanner = String(localized: "已完成独立配对与初始化，密钥已安全保存在本应用独立库中")
             }
         } catch let err as DPTPairingError {
             if case .wrongPIN = err {
@@ -694,7 +694,7 @@ public final class ControllerViewModel: ObservableObject {
             if showPairingSheet {
                 Task { await cancelStandalonePairing() }
             }
-            statusBanner = "已导入密钥到独立密钥库，正在连接电子纸..."
+            statusBanner = String(localized: "已导入密钥到独立密钥库，正在连接电子纸...")
             Task {
                 await connectAutomatically(explicitCredentials: imported)
             }
@@ -702,7 +702,7 @@ public final class ControllerViewModel: ObservableObject {
             if showPairingSheet {
                 pairingErrorMessage = error.localizedDescription
             }
-            statusBanner = "导入密钥失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "导入密钥失败: \(error.localizedDescription)")
         }
     }
 
@@ -710,12 +710,12 @@ public final class ControllerViewModel: ObservableObject {
     public func exportKeyBackup() {
         let cred = activeCredentialInfo ?? DPTAuthStore.bestCredentials(matchingSerial: serialNumber.isEmpty ? nil : serialNumber)
         guard let cred else {
-            statusBanner = "当前没有可导出的配对密钥"
+            statusBanner = String(localized: "当前没有可导出的配对密钥")
             return
         }
 
         let panel = NSSavePanel()
-        panel.title = "导出电子纸配对密钥备份（可用于换电脑/手机或屏幕全黑时免配对恢复）"
+        panel.title = String(localized: "导出电子纸配对密钥备份（可用于换电脑/手机或屏幕全黑时免配对恢复）")
         let snSuffix = cred.workspaceSerial ?? (serialNumber.isEmpty ? "backup" : serialNumber)
         panel.nameFieldStringValue = "DigitalPaper_\(snSuffix).dptkey"
         panel.allowedContentTypes = [.json, .data]
@@ -724,15 +724,15 @@ public final class ControllerViewModel: ObservableObject {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try DPTAuthStore.exportBackupBundle(cred, to: url)
-            statusBanner = "已导出配对密钥备份至 \(url.lastPathComponent)"
+            statusBanner = String(localized: "已导出配对密钥备份至 \(url.lastPathComponent)")
         } catch {
-            statusBanner = "导出密钥备份失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "导出密钥备份失败: \(error.localizedDescription)")
         }
     }
 
     public func importKeyBackup() {
         let panel = NSOpenPanel()
-        panel.title = "选择之前导出的 .dptkey 备份文件，或包含 deviceid.dat + privatekey.dat 的目录"
+        panel.title = String(localized: "选择之前导出的 .dptkey 备份文件，或包含 deviceid.dat + privatekey.dat 的目录")
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
@@ -757,14 +757,14 @@ public final class ControllerViewModel: ObservableObject {
                 self.wifiAccessPoints = []
             }
         } catch {
-            wifiStatusMessage = "读取 Wi-Fi 状态失败: \(error.localizedDescription)"
+            wifiStatusMessage = String(localized: "读取 Wi-Fi 状态失败: \(error.localizedDescription)")
         }
     }
 
     public func toggleDeviceWifi(enabled: Bool) async {
         guard isConnected else { return }
         wifiEnabled = enabled
-        wifiStatusMessage = enabled ? "正在开启电子纸 Wi-Fi..." : "正在关闭电子纸 Wi-Fi..."
+        wifiStatusMessage = enabled ? String(localized: "正在开启电子纸 Wi-Fi...") : String(localized: "正在关闭电子纸 Wi-Fi...")
         do {
             try await client.setWifiEnabled(enabled)
             if enabled {
@@ -773,10 +773,10 @@ public final class ControllerViewModel: ObservableObject {
             } else {
                 wifiCurrentState = nil
                 wifiAccessPoints = []
-                wifiStatusMessage = "已关闭电子纸 Wi-Fi"
+                wifiStatusMessage = String(localized: "已关闭电子纸 Wi-Fi")
             }
         } catch {
-            wifiStatusMessage = "切换 Wi-Fi 失败: \(error.localizedDescription)"
+            wifiStatusMessage = String(localized: "切换 Wi-Fi 失败: \(error.localizedDescription)")
         }
     }
 
@@ -803,10 +803,10 @@ public final class ControllerViewModel: ObservableObject {
                 merged.append(ap)
             }
             self.wifiAccessPoints = merged
-            self.wifiStatusMessage = "扫描完成，共发现 \(merged.count) 个网络"
+            self.wifiStatusMessage = String(localized: "扫描完成，共发现 \(merged.count) 个网络")
         } catch {
             self.wifiAccessPoints = saved
-            self.wifiStatusMessage = "扫描热点失败: \(error.localizedDescription)"
+            self.wifiStatusMessage = String(localized: "扫描热点失败: \(error.localizedDescription)")
         }
     }
 
@@ -816,7 +816,7 @@ public final class ControllerViewModel: ObservableObject {
         isScanningWifi = true
         defer { isScanningWifi = false }
 
-        wifiStatusMessage = "正在让电子纸连接 Wi-Fi「\(cleanSSID)」..."
+        wifiStatusMessage = String(localized: "正在让电子纸连接 Wi-Fi「\(cleanSSID)」...")
         do {
             try await client.registerWifiAP(ssid: cleanSSID, security: security, password: password)
             try? await Task.sleep(nanoseconds: 2_500_000_000)
@@ -825,9 +825,9 @@ public final class ControllerViewModel: ObservableObject {
             }
             let saved = (try? await client.listRegisteredWifiAPs()) ?? []
             self.savedWifiSSIDs = Set(saved.map { $0.decodedSSID })
-            wifiStatusMessage = "已提交 Wi-Fi「\(cleanSSID)」连接配置"
+            wifiStatusMessage = String(localized: "已提交 Wi-Fi「\(cleanSSID)」连接配置")
         } catch {
-            wifiStatusMessage = "配置 Wi-Fi 失败: \(error.localizedDescription)"
+            wifiStatusMessage = String(localized: "配置 Wi-Fi 失败: \(error.localizedDescription)")
         }
     }
 
@@ -835,10 +835,10 @@ public final class ControllerViewModel: ObservableObject {
         guard isConnected else { return }
         do {
             try await client.deleteWifiAP(ssid: ap.decodedSSID, security: ap.security ?? "psk")
-            wifiStatusMessage = "已删除保存的网络「\(ap.decodedSSID)」"
+            wifiStatusMessage = String(localized: "已删除保存的网络「\(ap.decodedSSID)」")
             await scanAndRefreshWifi()
         } catch {
-            wifiStatusMessage = "删除失败: \(error.localizedDescription)"
+            wifiStatusMessage = String(localized: "删除失败: \(error.localizedDescription)")
         }
     }
 
@@ -893,7 +893,7 @@ public final class ControllerViewModel: ObservableObject {
 
         if panes.isEmpty {
             if activeDocumentId == nil {
-                activeDocumentTitle = "当前电子纸停留在主界面 / 列表（请从左侧点击一本书打开）"
+                activeDocumentTitle = String(localized: "当前电子纸停留在主界面 / 列表（请从书库点击一本书打开）")
             }
             return
         }
@@ -946,7 +946,7 @@ public final class ControllerViewModel: ObservableObject {
                 self.screenImage = img
             }
         } catch {
-            statusBanner = "获取屏幕画面失败（若设备已休眠，请按一下电子纸电源键唤醒）"
+            statusBanner = String(localized: "获取屏幕画面失败（若设备已休眠，请按一下电子纸电源键唤醒）")
         }
     }
 
@@ -1027,7 +1027,7 @@ public final class ControllerViewModel: ObservableObject {
 
     public func jumpToPage(_ target: Int) {
         guard isConnected else {
-            statusBanner = "尚未连接设备，无法翻页"
+            statusBanner = String(localized: "尚未连接设备，无法翻页")
             return
         }
 
@@ -1037,7 +1037,7 @@ public final class ControllerViewModel: ObservableObject {
                     await openEntryOnDevice(mostRecent, atLastPage: true)
                 }
             } else {
-                statusBanner = "当前没有打开的文档，请在左侧文档列表中点击一本书打开"
+                statusBanner = String(localized: "当前没有打开的文档，请在书库列表中点击一本书打开")
             }
             return
         }
@@ -1045,7 +1045,7 @@ public final class ControllerViewModel: ObservableObject {
         let bounded = min(max(1, target), max(1, totalPages))
         currentPage = bounded
         pageTurnGeneration &+= 1
-        statusBanner = "正在跳转第 \(bounded) / \(totalPages) 页..."
+        statusBanner = String(localized: "正在跳转第 \(bounded) / \(totalPages) 页...")
 
         pendingPageTarget = (docId: docId, page: bounded)
         postTurnSyncTask?.cancel()
@@ -1070,9 +1070,9 @@ public final class ControllerViewModel: ObservableObject {
                 lastDeliveredTarget = target
                 let elapsed = Int(Date().timeIntervalSince(t0) * 1000)
                 self.lastActionLatencyMs = elapsed
-                self.statusBanner = "第 \(target.page) / \(totalPages) 页 · 指令已送达 (\(elapsed) ms)"
+                self.statusBanner = String(localized: "第 \(target.page) / \(totalPages) 页 · 指令已送达 (\(elapsed) ms)")
             } catch {
-                self.statusBanner = "翻页失败: \(error.localizedDescription)"
+                self.statusBanner = String(localized: "翻页失败: \(error.localizedDescription)")
             }
         }
 
@@ -1203,14 +1203,14 @@ public final class ControllerViewModel: ObservableObject {
         totalPages = entry.totalPageInt
         currentPage = page
         selectedSidebarEntryId = entry.entryId
-        statusBanner = "正在电子纸上打开《\(entry.entryName)》第 \(currentPage) 页..."
+        statusBanner = String(localized: "正在电子纸上打开《\(entry.entryName)》第 \(currentPage) 页...")
 
         let t0 = Date()
         do {
             try await client.openDocument(documentId: entry.entryId, page: currentPage)
             let elapsed = Int(Date().timeIntervalSince(t0) * 1000)
             lastActionLatencyMs = elapsed
-            statusBanner = "已在电子纸打开《\(entry.entryName)》第 \(currentPage) / \(totalPages) 页"
+            statusBanner = String(localized: "已在电子纸打开《\(entry.entryName)》第 \(currentPage) / \(totalPages) 页")
             schedulePostTurnSync(
                 expectedDocId: entry.entryId,
                 expectedPage: currentPage,
@@ -1221,7 +1221,7 @@ public final class ControllerViewModel: ObservableObject {
                 await loadTOCForActiveDocumentIfNeeded()
             }
         } catch {
-            statusBanner = "打开文档失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "打开文档失败: \(error.localizedDescription)")
         }
     }
 
@@ -1251,17 +1251,17 @@ public final class ControllerViewModel: ObservableObject {
         guard isConnected else { return nil }
         isBusyDocumentOp = true
         defer { isBusyDocumentOp = false }
-        statusBanner = "正在从电子纸下载《\(entry.entryName)》..."
+        statusBanner = String(localized: "正在从电子纸下载《\(entry.entryName)》...")
         do {
             let data = try await client.downloadDocumentPDF(documentId: entry.entryId)
             let name = entry.entryName.hasSuffix(".pdf") ? entry.entryName : "\(entry.entryName).pdf"
             let dst = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             try? FileManager.default.removeItem(at: dst)
             try data.write(to: dst, options: .atomic)
-            statusBanner = "已准备好《\(name)》"
+            statusBanner = String(localized: "已准备好《\(name)》")
             return dst
         } catch {
-            statusBanner = "下载失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "下载失败: \(error.localizedDescription)")
             return nil
         }
     }
@@ -1271,7 +1271,7 @@ public final class ControllerViewModel: ObservableObject {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd_HHmmss"
         let defaultName = "DPT_\(formatter.string(from: Date())).png"
-        statusBanner = "正在获取 1650×2200 高清 PNG 截图..."
+        statusBanner = String(localized: "正在获取 1650×2200 高清 PNG 截图...")
         do {
             let pngData = try await client.takeScreenshotPNG()
             let dst = FileManager.default.temporaryDirectory.appendingPathComponent(defaultName)
@@ -1280,10 +1280,10 @@ public final class ControllerViewModel: ObservableObject {
             if let img = PlatformImage(data: pngData) {
                 self.screenImage = img
             }
-            statusBanner = "已生成高清截图"
+            statusBanner = String(localized: "已生成高清截图")
             return dst
         } catch {
-            statusBanner = "截图失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "截图失败: \(error.localizedDescription)")
             return nil
         }
     }
@@ -1291,7 +1291,7 @@ public final class ControllerViewModel: ObservableObject {
     #if os(macOS)
     public func promptAndUploadPDF() {
         let panel = NSOpenPanel()
-        panel.title = "选择要发送到索尼电子纸的 PDF 文档"
+        panel.title = String(localized: "选择要发送到索尼电子纸的 PDF 文档")
         panel.allowedContentTypes = [.pdf]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
@@ -1314,12 +1314,12 @@ public final class ControllerViewModel: ObservableObject {
         let targetFolder: String? = (libraryScope == .folders) ? currentFolderId : nil
         var lastUploadedId: String?
         for url in pdfURLs {
-            statusBanner = "正在上传《\(url.lastPathComponent)》到电子纸..."
+            statusBanner = String(localized: "正在上传《\(url.lastPathComponent)》到电子纸...")
             do {
                 let docId = try await client.uploadPDF(fileURL: url, preferredParentFolderId: targetFolder)
                 lastUploadedId = docId
             } catch {
-                statusBanner = "上传《\(url.lastPathComponent)》失败: \(error.localizedDescription)"
+                statusBanner = String(localized: "上传《\(url.lastPathComponent)》失败: \(error.localizedDescription)")
                 return
             }
         }
@@ -1363,7 +1363,7 @@ public final class ControllerViewModel: ObservableObject {
 
     public func exportDocumentToMac(_ entry: DPTEntry) {
         let panel = NSSavePanel()
-        panel.title = "导出电子纸文档（含手写批注）"
+        panel.title = String(localized: "导出电子纸文档（含手写批注）")
         panel.nameFieldStringValue = entry.entryName.hasSuffix(".pdf") ? entry.entryName : "\(entry.entryName).pdf"
         panel.allowedContentTypes = [.pdf]
 
@@ -1372,13 +1372,13 @@ public final class ControllerViewModel: ObservableObject {
         Task {
             isBusyDocumentOp = true
             defer { isBusyDocumentOp = false }
-            statusBanner = "正在从电子纸下载《\(entry.entryName)》..."
+            statusBanner = String(localized: "正在从电子纸下载《\(entry.entryName)》...")
             do {
                 let data = try await client.downloadDocumentPDF(documentId: entry.entryId)
                 try data.write(to: dstURL, options: .atomic)
-                statusBanner = "已导出《\(entry.entryName)》到 \(dstURL.path)"
+                statusBanner = String(localized: "已导出《\(entry.entryName)》到 \(dstURL.path)")
             } catch {
-                statusBanner = "导出失败: \(error.localizedDescription)"
+                statusBanner = String(localized: "导出失败: \(error.localizedDescription)")
             }
         }
     }
@@ -1399,16 +1399,16 @@ public final class ControllerViewModel: ObservableObject {
                     currentFolderId = entry.parentFolderId ?? "root"
                 }
                 try await client.deleteFolder(folderId: entry.entryId)
-                statusBanner = "已删除文件夹「\(entry.entryName)」"
+                statusBanner = String(localized: "已删除文件夹「\(entry.entryName)」")
             } else {
                 try await client.deleteDocument(documentId: entry.entryId)
-                statusBanner = "已从电子纸删除《\(entry.entryName)》"
+                statusBanner = String(localized: "已从电子纸删除《\(entry.entryName)》")
             }
             await refreshDocumentList()
             await refreshDeviceMetadata()
             await syncCurrentViewingIfIdle()
         } catch {
-            statusBanner = "删除失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "删除失败: \(error.localizedDescription)")
         }
     }
 
@@ -1442,9 +1442,9 @@ public final class ControllerViewModel: ObservableObject {
             await refreshDocumentList()
             libraryScope = .folders
             currentFolderId = newFolderId
-            statusBanner = "已创建并进入文件夹「\(trimmed)」"
+            statusBanner = String(localized: "已创建并进入文件夹「\(trimmed)」")
         } catch {
-            statusBanner = "新建文件夹失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "新建文件夹失败: \(error.localizedDescription)")
         }
     }
 
@@ -1469,9 +1469,9 @@ public final class ControllerViewModel: ObservableObject {
                 }
             }
             await refreshDocumentList()
-            statusBanner = "已重命名为「\(newName)」"
+            statusBanner = String(localized: "已重命名为「\(newName)」")
         } catch {
-            statusBanner = "重命名失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "重命名失败: \(error.localizedDescription)")
         }
     }
 
@@ -1488,11 +1488,11 @@ public final class ControllerViewModel: ObservableObject {
             }
             await refreshDocumentList()
             let targetName = targetFolderId == "root"
-                ? "根目录"
-                : (entries.first(where: { $0.entryId == targetFolderId })?.entryName ?? "目标文件夹")
-            statusBanner = "已将「\(entry.entryName)」移动至「\(targetName)」"
+                ? String(localized: "根目录")
+                : (entries.first(where: { $0.entryId == targetFolderId })?.entryName ?? String(localized: "目标文件夹"))
+            statusBanner = String(localized: "已将「\(entry.entryName)」移动至「\(targetName)」")
         } catch {
-            statusBanner = "移动失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "移动失败: \(error.localizedDescription)")
         }
     }
 
@@ -1531,13 +1531,13 @@ public final class ControllerViewModel: ObservableObject {
             } catch {
                 tocItems = []
                 tocLoadedDocumentId = nil
-                tocErrorMessage = "读取 PDF 目录失败: \(error.localizedDescription)"
+                tocErrorMessage = String(localized: "读取 PDF 目录失败: \(error.localizedDescription)")
                 return
             }
         }
 
         guard let localURL = pdfFileURL else {
-            tocErrorMessage = "无法缓存 PDF 文件"
+            tocErrorMessage = String(localized: "无法缓存 PDF 文件")
             return
         }
 
@@ -1558,18 +1558,18 @@ public final class ControllerViewModel: ObservableObject {
             try await client.executePowerAction(action)
             switch action {
             case .sleep:
-                statusBanner = "电子纸已进入休眠（后续如需继续翻页，请按一下机身顶部电源键唤醒）"
+                statusBanner = String(localized: "电子纸已进入休眠（后续如需继续翻页，请按一下机身顶部电源键唤醒）")
             case .reboot:
                 await client.disconnect()
-                connectionState = .connecting("电子纸正在重启，约 30~45 秒完成后将自动重连...")
-                statusBanner = "已发送重启指令，正在等待电子纸重新启动..."
+                connectionState = .connecting(String(localized: "电子纸正在重启，约 30~45 秒完成后将自动重连..."))
+                statusBanner = String(localized: "已发送重启指令，正在等待电子纸重新启动...")
             case .shutdown:
                 await client.disconnect()
                 connectionState = .disconnected
-                statusBanner = "电子纸已彻底关机（下次使用请长按机身顶部实体电源键开机）"
+                statusBanner = String(localized: "电子纸已彻底关机（下次使用请长按机身顶部实体电源键开机）")
             }
         } catch {
-            statusBanner = "电源控制指令失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "电源控制指令失败: \(error.localizedDescription)")
         }
     }
 
@@ -1580,9 +1580,9 @@ public final class ControllerViewModel: ObservableObject {
         standbyTimeout = newTimeout
         do {
             try await client.setStandbyTimeout(newTimeout.rawValue)
-            statusBanner = "已将电子纸自动休眠时间设为：\(newTimeout.label)"
+            statusBanner = String(localized: "已将电子纸自动休眠时间设为：\(newTimeout.label)")
         } catch {
-            statusBanner = "修改休眠设置失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "修改休眠设置失败: \(error.localizedDescription)")
         }
     }
 
@@ -1591,9 +1591,9 @@ public final class ControllerViewModel: ObservableObject {
         do {
             try await client.setOwner(newOwner)
             self.ownerName = newOwner
-            statusBanner = "已更新电子纸机主名称"
+            statusBanner = String(localized: "已更新电子纸机主名称")
         } catch {
-            statusBanner = "修改机主名称失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "修改机主名称失败: \(error.localizedDescription)")
         }
     }
 
@@ -1601,9 +1601,9 @@ public final class ControllerViewModel: ObservableObject {
         guard isConnected else { return }
         do {
             try await client.ensureInitializedAndSyncClock()
-            statusBanner = "已同步电子纸系统时间并确认初始化激活状态"
+            statusBanner = String(localized: "已同步电子纸系统时间并确认初始化激活状态")
         } catch {
-            statusBanner = "时间同步失败: \(error.localizedDescription)"
+            statusBanner = String(localized: "时间同步失败: \(error.localizedDescription)")
         }
     }
 
@@ -1615,23 +1615,23 @@ public final class ControllerViewModel: ObservableObject {
         let defaultName = "DPT_\(formatter.string(from: Date())).png"
 
         let panel = NSSavePanel()
-        panel.title = "保存电子纸高清 PNG 截图 (1650×2200)"
+        panel.title = String(localized: "保存电子纸高清 PNG 截图 (1650×2200)")
         panel.nameFieldStringValue = defaultName
         panel.allowedContentTypes = [.png]
 
         guard panel.runModal() == .OK, let dstURL = panel.url else { return }
 
         Task {
-            statusBanner = "正在获取 1650×2200 高清 PNG 截图..."
+            statusBanner = String(localized: "正在获取 1650×2200 高清 PNG 截图...")
             do {
                 let pngData = try await client.takeScreenshotPNG()
                 try pngData.write(to: dstURL, options: .atomic)
                 if let img = PlatformImage(data: pngData) {
                     self.screenImage = img
                 }
-                statusBanner = "已保存高清截图至 \(dstURL.lastPathComponent)"
+                statusBanner = String(localized: "已保存高清截图至 \(dstURL.lastPathComponent)")
             } catch {
-                statusBanner = "截图保存失败: \(error.localizedDescription)"
+                statusBanner = String(localized: "截图保存失败: \(error.localizedDescription)")
             }
         }
     }
