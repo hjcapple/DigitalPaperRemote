@@ -53,6 +53,8 @@ public struct MainWindowView: View {
     @ObservedObject var vm: ControllerViewModel
     let onToggleMiniRemote: () -> Void
 
+    @State private var splitVisibility: NavigationSplitViewVisibility = .all
+    @State private var isSidebarDropTargeted: Bool = false
     @State private var jumpPageInput: String = "1"
     @FocusState private var isPageInputFocused: Bool
 
@@ -70,10 +72,24 @@ public struct MainWindowView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $splitVisibility) {
             sidebarContainer
-                .navigationSplitViewColumnWidth(min: 230, ideal: 330, max: 1800)
+                .navigationSplitViewColumnWidth(min: 235, ideal: 330, max: 1800)
                 .background(SidebarResizeUnlocker().frame(width: 0, height: 0))
+                .toolbar {
+                    if splitVisibility != .detailOnly {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                vm.promptAndUploadPDF()
+                            } label: {
+                                Label("导入 PDF", systemImage: "plus")
+                            }
+                            .labelStyle(.titleAndIcon)
+                            .disabled(!vm.isConnected || vm.isBusyDocumentOp)
+                            .help("从 Mac 选择 PDF 导入电子纸并立即打开 (⌘O)")
+                        }
+                    }
+                }
         } detail: {
             VStack(spacing: 0) {
                 InteractiveScreenView(vm: vm)
@@ -320,7 +336,7 @@ public struct MainWindowView: View {
                         }
                     }
 
-                    Section(sectionHeaderTitle(foldersEmpty: folders.isEmpty, docCount: docs.count)) {
+                    Section {
                         ForEach(docs) { doc in
                             BookLibraryRow(
                                 doc: doc,
@@ -334,6 +350,12 @@ public struct MainWindowView: View {
                             .contextMenu {
                                 documentContextMenu(for: doc)
                             }
+                        }
+                    } header: {
+                        HStack(spacing: 6) {
+                            Text(sectionHeaderTitle(foldersEmpty: folders.isEmpty, docCount: docs.count))
+                            Spacer()
+                            sortDropdownControl
                         }
                     }
                 }
@@ -361,13 +383,33 @@ public struct MainWindowView: View {
 
             Divider()
 
-            // 5. Dedicated Sidebar Library Action Bar (`导入 PDF` + `新建文件夹` + `排序`)
-            sidebarActionBar
-
-            Divider()
-
-            // 6. Compact Device Connection Footer
+            // 5. Pure Device Connection Status Footer
             deviceFooterSummary
+        }
+        .overlay {
+            if isSidebarDropTargeted {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .padding(4)
+
+                    Label(
+                        vm.libraryScope == .folders ? "松开导入 PDF 到当前文件夹" : "松开导入 PDF 到电子纸",
+                        systemImage: "arrow.down.doc.fill"
+                    )
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.accentColor, in: Capsule())
+                    .shadow(color: .black.opacity(0.2), radius: 6, x: 0, y: 2)
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: $isSidebarDropTargeted) { providers in
+            handleDroppedProviders(providers)
         }
     }
 
@@ -403,66 +445,51 @@ public struct MainWindowView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
-        }
-    }
 
-    private var sidebarActionBar: some View {
-        HStack(spacing: 8) {
-            Button {
-                vm.promptAndUploadPDF()
-            } label: {
-                Label("导入 PDF", systemImage: "plus")
-                    .font(.caption.weight(.medium))
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-            .help("从 Mac 选择 PDF 导入电子纸并立即打开 (⌘O)，也可直接拖拽 PDF 到书库")
+            Spacer(minLength: 4)
 
             Button {
-                newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
+                newFolderParentId = vm.currentFolderId
                 newFolderNameInput = ""
                 showNewFolderAlert = true
             } label: {
                 Label("新建文件夹", systemImage: "folder.badge.plus")
-                    .font(.caption)
+                    .font(.caption2)
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .controlSize(.mini)
             .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-            .help("在电子纸当前位置新建分类文件夹 (⇧⌘N)")
+            .help("在当前位置新建分类文件夹 (⇧⌘N)")
+        }
+    }
 
-            Spacer(minLength: 4)
-
-            Menu {
-                ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
-                    Button {
-                        vm.librarySortOrder = order
-                    } label: {
-                        if vm.librarySortOrder == order {
-                            Label(order.label, systemImage: "checkmark")
-                        } else {
-                            Text(order.label)
-                        }
+    private var sortDropdownControl: some View {
+        Menu {
+            ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
+                Button {
+                    vm.librarySortOrder = order
+                } label: {
+                    if vm.librarySortOrder == order {
+                        Label(order.label, systemImage: "checkmark")
+                    } else {
+                        Text(order.label)
                     }
                 }
-                Divider()
-                Button {
-                    Task { await vm.refreshDocumentList() }
-                } label: {
-                    Label("刷新书库列表", systemImage: "arrow.clockwise")
-                }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.caption)
             }
-            .menuStyle(.borderlessButton)
-            .frame(width: 24)
-            .help("切换排序方式：\(vm.librarySortOrder.label)")
+            Divider()
+            Button {
+                Task { await vm.refreshDocumentList() }
+            } label: {
+                Label("刷新书库列表", systemImage: "arrow.clockwise")
+            }
+        } label: {
+            Text("\(vm.librarySortOrder.label) ▾")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("切换文档排序规则或刷新列表")
     }
 
     private func sectionHeaderTitle(foldersEmpty: Bool, docCount: Int) -> String {
@@ -697,7 +724,7 @@ public struct MainWindowView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             } else {
-                Text("点击左下方「导入 PDF」或直接将 PDF 拖入窗口")
+                Text("点击左上方「+ 导入 PDF」或直接将 PDF 拖入书库")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
