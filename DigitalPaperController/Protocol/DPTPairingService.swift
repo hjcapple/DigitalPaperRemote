@@ -12,13 +12,13 @@ public enum DPTPairingError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .connectionFailed(let msg):
-            return String(localized: "无法连接到电子纸配对端口: \(msg)")
+            return String(localized: "Unable to connect to Digital Paper pairing port: \(msg)")
         case .protocolMismatch(let msg):
-            return String(localized: "配对协议握手异常: \(msg)")
+            return String(localized: "Pairing handshake error: \(msg)")
         case .wrongPIN:
-            return String(localized: "PIN 码不正确，请核对电子纸屏幕上显示的 PIN 数字后重试。")
+            return String(localized: "Incorrect PIN. Please check the digits shown on your Digital Paper screen and try again.")
         case .cryptoFailed(let msg):
-            return String(localized: "配对加密校验失败: \(msg)")
+            return String(localized: "Pairing cryptographic verification failed: \(msg)")
         }
     }
 }
@@ -110,7 +110,7 @@ public enum DPTPairingService {
             // Step M1: POST /register/pin
             let (m1Data, m1Resp) = try await httpJSONRequest(localPort: localPort, method: "POST", path: "/register/pin", bodyObj: nil)
             guard m1Resp.statusCode == 200 else {
-                throw DPTPairingError.connectionFailed("POST /register/pin 返回 HTTP \(m1Resp.statusCode)")
+                throw DPTPairingError.connectionFailed("POST /register/pin returned HTTP \(m1Resp.statusCode)")
             }
             guard let m1 = try JSONSerialization.jsonObject(with: m1Data) as? [String: Any],
                   let aStr = m1["a"] as? String,
@@ -119,7 +119,7 @@ public enum DPTPairingService {
                   let n1 = Data(base64Encoded: aStr),
                   let mac = Data(base64Encoded: bStr),
                   let yb = Data(base64Encoded: cStr) else {
-                throw DPTPairingError.protocolMismatch("无法解析 M1 响应参数")
+                throw DPTPairingError.protocolMismatch("Failed to parse M1 response parameters")
             }
 
             let n2 = randomBytes(count: 16)
@@ -143,7 +143,7 @@ public enum DPTPairingService {
             let (m3Data, m3Resp) = try await httpJSONRequest(localPort: localPort, method: "POST", path: "/register/hash", bodyObj: m2Body)
             guard m3Resp.statusCode == 200 else {
                 let errText = String(data: m3Data, encoding: .utf8) ?? ""
-                throw DPTPairingError.protocolMismatch("POST /register/hash 失败 (HTTP \(m3Resp.statusCode)) \(errText)")
+                throw DPTPairingError.protocolMismatch("POST /register/hash failed (HTTP \(m3Resp.statusCode)) \(errText)")
             }
 
             guard let m3 = try JSONSerialization.jsonObject(with: m3Data) as? [String: Any],
@@ -153,15 +153,15 @@ public enum DPTPairingService {
                   let m3N2 = Data(base64Encoded: m3a),
                   let eHash = Data(base64Encoded: m3b),
                   let m3hmac = Data(base64Encoded: m3e) else {
-                throw DPTPairingError.protocolMismatch("无法解析 M3 响应参数")
+                throw DPTPairingError.protocolMismatch("Failed to parse M3 response parameters")
             }
 
             guard m3N2 == n2 else {
-                throw DPTPairingError.cryptoFailed("M3 Nonce N2 不匹配")
+                throw DPTPairingError.cryptoFailed("M3 nonce N2 mismatch")
             }
             let expectedM3Hmac = hmacSHA256(data: n1 + n2 + mac + ya + m2hmac + n2 + eHash, key: authKey)
             guard m3hmac == expectedM3Hmac else {
-                throw DPTPairingError.cryptoFailed("M3 HMAC 校验未通过")
+                throw DPTPairingError.cryptoFailed("M3 HMAC verification failed")
             }
 
             return DPTPendingPairingSession(
@@ -216,7 +216,7 @@ public enum DPTPairingService {
             throw DPTPairingError.wrongPIN
         }
         guard m5Resp.statusCode == 200 else {
-            throw DPTPairingError.protocolMismatch("POST /register/ca 返回 HTTP \(m5Resp.statusCode)")
+            throw DPTPairingError.protocolMismatch("POST /register/ca returned HTTP \(m5Resp.statusCode)")
         }
 
         guard let m5 = try JSONSerialization.jsonObject(with: m5Data) as? [String: Any],
@@ -226,11 +226,11 @@ public enum DPTPairingService {
               let m5N2 = Data(base64Encoded: m5a),
               let wrappedEsCert = Data(base64Encoded: m5d),
               let m5hmac = Data(base64Encoded: m5e) else {
-            throw DPTPairingError.protocolMismatch("无法解析 M5 证书响应")
+            throw DPTPairingError.protocolMismatch("Failed to parse M5 certificate response")
         }
 
         guard m5N2 == session.n2 else {
-            throw DPTPairingError.cryptoFailed("M5 Nonce N2 不匹配")
+            throw DPTPairingError.cryptoFailed("M5 nonce N2 mismatch")
         }
 
         let expectedM5Hmac = hmacSHA256(
@@ -243,7 +243,7 @@ public enum DPTPairingService {
 
         let esCert = try unwrapData(wrappedEsCert, authKey: session.authKey, keyWrapKey: session.keyWrapKey)
         guard esCert.count > 16 else {
-            throw DPTPairingError.cryptoFailed("M5 解包长度异常")
+            throw DPTPairingError.cryptoFailed("Invalid M5 unwrapped payload length")
         }
         let es = esCert.prefix(16)
         let certData = esCert.dropFirst(16)
@@ -262,7 +262,7 @@ public enum DPTPairingService {
 
         guard let idBytes = newClientId.data(using: .utf8),
               let pubBytes = pubPEM.data(using: .utf8) else {
-            throw DPTPairingError.cryptoFailed("公钥编码失败")
+            throw DPTPairingError.cryptoFailed("Failed to encode public key")
         }
 
         let wrappedDIDKPUBC = try wrapData(idBytes + pubBytes, authKey: session.authKey, keyWrapKey: session.keyWrapKey)
@@ -280,7 +280,7 @@ public enum DPTPairingService {
         // Step M6: POST /register
         let (_, m6Resp) = try await httpJSONRequest(localPort: localPort, method: "POST", path: "/register", bodyObj: m6Body)
         guard m6Resp.statusCode == 204 || m6Resp.statusCode == 200 else {
-            throw DPTPairingError.protocolMismatch("POST /register 注册失败 (HTTP \(m6Resp.statusCode))")
+            throw DPTPairingError.protocolMismatch("POST /register failed (HTTP \(m6Resp.statusCode))")
         }
 
         // Dismiss the PIN / thumbprint dialog on the Digital Paper E-Ink screen
@@ -328,7 +328,7 @@ public enum DPTPairingService {
         bodyObj: [String: String]?
     ) async throws -> (Data, HTTPURLResponse) {
         guard let url = URL(string: "http://127.0.0.1:\(localPort)\(path)") else {
-            throw DPTPairingError.connectionFailed("URL 无效")
+            throw DPTPairingError.connectionFailed("Invalid URL")
         }
         var req = URLRequest(url: url, timeoutInterval: 25)
         req.httpMethod = method
@@ -339,7 +339,7 @@ public enum DPTPairingService {
         }
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard let httpResp = resp as? HTTPURLResponse else {
-            throw DPTPairingError.connectionFailed("未收到 HTTP 响应")
+            throw DPTPairingError.connectionFailed("No HTTP response received")
         }
         return (data, httpResp)
     }
@@ -385,7 +385,7 @@ public enum DPTPairingService {
             }
         }
         guard yaRawBytes.count == 256, zzRawBytes.count == 256 else {
-            throw DPTPairingError.cryptoFailed("DH 密钥生成失败")
+            throw DPTPairingError.cryptoFailed("DH key generation failed")
         }
 
         let yaData = Data([0x00] + yaRawBytes)
@@ -406,7 +406,7 @@ public enum DPTPairingService {
             }
         }
         guard status == kCCSuccess else {
-            throw DPTPairingError.cryptoFailed("PBKDF2 派生密钥失败 (\(status))")
+            throw DPTPairingError.cryptoFailed("PBKDF2 key derivation failed (\(status))")
         }
 
         return (yaData, Data(derived[0..<32]), Data(derived[32..<48]))
@@ -437,7 +437,7 @@ public enum DPTPairingService {
             }
         }
         guard status == kCCSuccess else {
-            throw DPTPairingError.cryptoFailed("AES-128-CBC 加密失败 (\(status))")
+            throw DPTPairingError.cryptoFailed("AES-128-CBC encryption failed (\(status))")
         }
 
         return Data(outBuf[0..<outLen]) + iv
@@ -445,7 +445,7 @@ public enum DPTPairingService {
 
     private static func unwrapData(_ wrapped: Data, authKey: Data, keyWrapKey: Data) throws -> Data {
         guard wrapped.count > 24 else {
-            throw DPTPairingError.cryptoFailed("密文长度不足")
+            throw DPTPairingError.cryptoFailed("Ciphertext too short")
         }
         let cipherData = Data(wrapped.prefix(wrapped.count - 16))
         let iv = Data(wrapped.suffix(16))
@@ -470,7 +470,7 @@ public enum DPTPairingService {
             }
         }
         guard status == kCCSuccess, outLen >= 8 else {
-            throw DPTPairingError.cryptoFailed("AES-128-CBC 解密失败")
+            throw DPTPairingError.cryptoFailed("AES-128-CBC decryption failed")
         }
 
         let decrypted = Data(outBuf[0..<outLen])
@@ -479,7 +479,7 @@ public enum DPTPairingService {
         let expectedKwa = Data(hmacSHA256(data: unwrapped, key: authKey).prefix(8))
 
         guard kwa == expectedKwa else {
-            throw DPTPairingError.cryptoFailed("KWA 完整性校验不匹配")
+            throw DPTPairingError.cryptoFailed("KWA integrity check mismatch")
         }
         return unwrapped
     }

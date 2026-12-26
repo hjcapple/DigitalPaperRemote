@@ -30,12 +30,12 @@ public struct iOSSettingsView: View {
                     powerControlSection
                 }
             }
-            .navigationTitle("设置")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(isModalSheet ? .inline : .large)
             .toolbar {
                 if isModalSheet {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("完成") { dismiss() }
+                        Button("Done") { dismiss() }
                     }
                 }
             }
@@ -63,7 +63,7 @@ public struct iOSSettingsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(vm.isConnected ? String(localized: "\(vm.deviceModelName) 已连接") : String(localized: "尚未连接到电子纸"))
+                    Text(vm.isConnected ? String(localized: "\(vm.deviceModelName) Connected") : String(localized: "Not Connected to Digital Paper"))
                         .font(.subheadline.weight(.semibold))
                     Text(deviceDetailStatusLine)
                         .font(.caption)
@@ -75,9 +75,9 @@ public struct iOSSettingsView: View {
             .padding(.vertical, 2)
 
             HStack {
-                Text("局域网地址")
+                Text("LAN Address")
                 Spacer()
-                TextField("digitalpaper.local 或 IP", text: $vm.wifiHostFallback)
+                TextField("digitalpaper.local or IP", text: $vm.wifiHostFallback)
                     .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -87,37 +87,37 @@ public struct iOSSettingsView: View {
             Button {
                 Task { await vm.connectAutomatically() }
             } label: {
-                Label("扫描并重新连接 Wi-Fi", systemImage: "arrow.triangle.2.circlepath")
+                Label("Scan & Reconnect via Wi-Fi", systemImage: "arrow.triangle.2.circlepath")
             }
         } header: {
-            Text("电子纸连接状态")
+            Text("Digital Paper Connection")
         } footer: {
-            Text("默认通过局域网 Bonjour 自动寻找同一 Wi-Fi 下的索尼电子纸；也可直接填入电子纸的局域网 IP。")
+            Text("Automatically discovers Sony Digital Paper on the same Wi-Fi via Bonjour, or enter its LAN IP manually.")
         }
     }
 
     private var readingPreferencesSection: some View {
-        Section("阅读与翻页习惯") {
-            Picker("点击与滑动方向", selection: $vm.readingDirection) {
+        Section("Reading & Page Turning") {
+            Picker("Tap & Swipe Direction", selection: $vm.readingDirection) {
                 ForEach(ReadingDirection.allCases) { dir in
                     Text(dir.label).tag(dir)
                 }
             }
 
-            Picker("单次翻页步长", selection: $vm.pageStep) {
-                Text("单页 (每次 1 页)").tag(1)
-                Text("跨双页 (每次 2 页)").tag(2)
-                Text("快翻 (每次 5 页)").tag(5)
+            Picker("Pages per Turn", selection: $vm.pageStep) {
+                Text("Single Page (1 page)").tag(1)
+                Text("Two-Page Spread (2 pages)").tag(2)
+                Text("Fast Skip (5 pages)").tag(5)
             }
 
-            Toggle("翻页后自动同步电子纸画面", isOn: $vm.autoMirrorScreen)
-            Toggle("在翻页界面保持手机屏幕常亮", isOn: $vm.keepPhoneAwakeInReader)
+            Toggle("Auto-mirror E-Ink screen after turning page", isOn: $vm.autoMirrorScreen)
+            Toggle("Keep iPhone Screen Awake While Reading", isOn: $vm.keepPhoneAwakeInReader)
         }
     }
 
     private var deviceSystemSection: some View {
-        Section("电子纸系统设置") {
-            Picker("设备自动休眠", selection: Binding(
+        Section("Digital Paper System") {
+            Picker("Auto-Sleep Timeout", selection: Binding(
                 get: { vm.standbyTimeout },
                 set: { newVal in
                     Task { await vm.updateStandbyTimeout(newVal) }
@@ -130,13 +130,13 @@ public struct iOSSettingsView: View {
             .disabled(!vm.isConnected)
 
             HStack {
-                Text("机主名称")
+                Text("Owner Name")
                 Spacer()
-                TextField("未设置", text: $editingOwner)
+                TextField("Not Set", text: $editingOwner)
                     .multilineTextAlignment(.trailing)
                     .disabled(!vm.isConnected)
                 if editingOwner != vm.ownerName {
-                    Button("保存") {
+                    Button("Save") {
                         Task { await vm.updateDeviceOwner(editingOwner) }
                     }
                     .font(.callout.weight(.semibold))
@@ -154,31 +154,31 @@ public struct iOSSettingsView: View {
                     vm.showWifiSheet = true
                 }
             } label: {
-                Label("管理电子纸连接的热点 Wi-Fi...", systemImage: "wifi")
+                Label("Manage Digital Paper Wi-Fi Networks...", systemImage: "wifi")
             }
             .disabled(!vm.isConnected)
 
             Button {
                 Task { await vm.syncDeviceClockAndInitFlag() }
             } label: {
-                Label("同步电子纸系统时间", systemImage: "clock.arrow.2.circlepath")
+                Label("Sync Device Clock", systemImage: "clock.arrow.2.circlepath")
             }
             .disabled(!vm.isConnected)
         }
     }
 
     private var pairingAndBackupSection: some View {
-        Section("独立配对与密钥管理") {
+        Section("Standalone Pairing & Keys") {
             if let cred = vm.activeCredentialInfo {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.shield.fill")
                         .foregroundStyle(.green)
-                    let snText = cred.workspaceSerial ?? String(localized: "已就绪")
-                    Text("已保存配对密钥 (\(snText))")
+                    let snText = cred.workspaceSerial ?? String(localized: "Ready")
+                    Text("Pairing Key Saved (\(snText))")
                         .font(.subheadline)
                 }
             } else {
-                Text("当前手机尚未保存配对密钥")
+                Text("No pairing key saved on this iPhone")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -194,7 +194,7 @@ public struct iOSSettingsView: View {
                     Task { await vm.openPairingWizard() }
                 }
             } label: {
-                Label("发起 PIN 码独立配对...", systemImage: "link.badge.plus")
+                Label("Pair via PIN...", systemImage: "link.badge.plus")
             }
 
             Button {
@@ -204,7 +204,7 @@ public struct iOSSettingsView: View {
                     }
                 }
             } label: {
-                Label("从「文件 / AirDrop」导入 .dptkey 备份...", systemImage: "square.and.arrow.down")
+                Label("Import .dptkey Backup from Files / AirDrop...", systemImage: "square.and.arrow.down")
             }
 
             if vm.activeCredentialInfo != nil {
@@ -213,30 +213,30 @@ public struct iOSSettingsView: View {
                         shareItem = ShareableURLItem(url: url)
                     }
                 } label: {
-                    Label("导出 / 分享当前 .dptkey 密钥备份...", systemImage: "square.and.arrow.up")
+                    Label("Export / Share .dptkey Backup...", systemImage: "square.and.arrow.up")
                 }
             }
         }
     }
 
     private var powerControlSection: some View {
-        Section("远程电源控制") {
+        Section("Remote Power Control") {
             Button {
                 triggerPower(.sleep)
             } label: {
-                Label("使电子纸进入休眠...", systemImage: "moon.zzz")
+                Label("Sleep Digital Paper...", systemImage: "moon.zzz")
             }
 
             Button {
                 triggerPower(.reboot)
             } label: {
-                Label("重启电子纸...", systemImage: "arrow.triangle.2.circlepath.circle")
+                Label("Restart Digital Paper...", systemImage: "arrow.triangle.2.circlepath.circle")
             }
 
             Button(role: .destructive) {
                 triggerPower(.shutdown)
             } label: {
-                Label("彻底关闭电子纸电源...", systemImage: "power")
+                Label("Shut Down Digital Paper...", systemImage: "power")
             }
         }
     }
@@ -258,15 +258,15 @@ public struct iOSSettingsView: View {
         var items: [String] = []
         if let bat = vm.battery, let lvl = bat.levelInt {
             let bolt = bat.isCharging ? "⚡" : ""
-            items.append(String(localized: "电量 \(lvl)%\(bolt)"))
+            items.append(String(localized: "Battery \(lvl)%\(bolt)"))
         }
         if let st = vm.storage, let avail = st.availableBytes {
-            items.append(String(localized: "可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file))"))
+            items.append(String(localized: "\(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) free"))
         }
         if !vm.firmwareVersion.isEmpty {
-            items.append(String(localized: "固件 \(vm.firmwareVersion)"))
+            items.append(String(localized: "FW \(vm.firmwareVersion)"))
         }
-        return items.isEmpty ? String(localized: "已就绪") : items.joined(separator: " · ")
+        return items.isEmpty ? String(localized: "Ready") : items.joined(separator: " · ")
     }
 }
 #endif

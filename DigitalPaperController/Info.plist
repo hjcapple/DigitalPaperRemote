@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>电子纸遥控</string>
+	<string>Paper Remote</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -47,7 +47,7 @@
 		<string>_digitalpaper._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>需要访问局域网以在 Wi-Fi 下发现并控制您的索尼电子纸阅读器。</string>
+	<string>Local network access is required to discover and control your Sony Digital Paper over Wi-Fi.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>UILaunchScreen</key>

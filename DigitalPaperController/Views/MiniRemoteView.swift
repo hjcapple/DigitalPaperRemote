@@ -35,7 +35,7 @@ public final class MiniRemoteWindowController {
                 backing: .buffered,
                 defer: false
             )
-            p.title = String(localized: "翻页器")
+            p.title = String(localized: "Page Turner")
             p.level = .floating
             p.isFloatingPanel = true
             p.hidesOnDeactivate = false
@@ -89,7 +89,7 @@ public struct MiniRemoteView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 13, weight: .bold))
-                        Text(vm.readingDirection == .leftToRight ? String(localized: "上一页") : String(localized: "下一页"))
+                        Text(vm.readingDirection == .leftToRight ? String(localized: "Previous") : String(localized: "Next"))
                             .font(.subheadline.weight(.semibold))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -105,7 +105,7 @@ public struct MiniRemoteView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(vm.readingDirection == .leftToRight ? String(localized: "下一页") : String(localized: "上一页"))
+                        Text(vm.readingDirection == .leftToRight ? String(localized: "Next") : String(localized: "Previous"))
                             .font(.subheadline.weight(.semibold))
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .bold))

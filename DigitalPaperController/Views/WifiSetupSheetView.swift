@@ -21,9 +21,9 @@ public struct WifiSetupSheetView: View {
                     .font(.system(size: 26))
                     .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("电子纸 Wi-Fi 无线网络管理")
+                    Text("Digital Paper Wi-Fi Settings")
                         .font(.title3.weight(.bold))
-                    Text("免触屏管理电子纸上的 Wi-Fi 热点配置")
+                    Text("Manage Wi-Fi networks on Digital Paper without touching its screen")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -44,8 +44,8 @@ public struct WifiSetupSheetView: View {
                 HStack(spacing: 8) {
                     Image(systemName: st == "connected" ? "checkmark.circle.fill" : "dot.radiowaves.left.and.right")
                         .foregroundStyle(st == "connected" ? .green : .orange)
-                    let stText = (st == "connected") ? String(localized: "已连接") : st
-                    Text("当前状态：\(cur.decodedSSID) (\(stText))")
+                    let stText = (st == "connected") ? String(localized: "Connected") : st
+                    Text("Current Status: \(cur.decodedSSID) (\(stText))")
                         .font(.subheadline.weight(.medium))
                     if let band = cur.frequencyBand, !band.isEmpty {
                         Text(band.uppercased())
@@ -59,7 +59,7 @@ public struct WifiSetupSheetView: View {
 
             if vm.wifiEnabled {
                 HStack {
-                    Text("附近与已保存热点")
+                    Text("Nearby & Saved Networks")
                         .font(.subheadline.weight(.semibold))
                     Spacer()
                     if vm.isScanningWifi {
@@ -69,7 +69,7 @@ public struct WifiSetupSheetView: View {
                     Button {
                         Task { await vm.scanAndRefreshWifi() }
                     } label: {
-                        Label("扫描", systemImage: "arrow.clockwise")
+                        Label("Scan", systemImage: "arrow.clockwise")
                     }
                     .controlSize(.small)
                     .disabled(vm.isScanningWifi)
@@ -81,7 +81,7 @@ public struct WifiSetupSheetView: View {
                             .foregroundStyle(selectedAP?.id == ap.id ? Color.accentColor : .secondary)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(ap.decodedSSID.isEmpty ? String(localized: "(隐藏网络)") : ap.decodedSSID)
+                            Text(ap.decodedSSID.isEmpty ? String(localized: "(Hidden Network)") : ap.decodedSSID)
                                 .font(.body.weight(selectedAP?.id == ap.id || ap.state == "connected" ? .semibold : .regular))
                                 .foregroundStyle(selectedAP?.id == ap.id ? Color.accentColor : .primary)
                             Text("\(ap.securityLabel)\(ap.frequencyBand != nil ? " · \(ap.frequencyBand!)" : "")")
@@ -90,11 +90,11 @@ public struct WifiSetupSheetView: View {
                         }
                         Spacer()
                         if ap.state == "connected" {
-                            Text("已连接")
+                            Text("Connected")
                                 .font(.caption)
                                 .foregroundStyle(.green)
                         } else if ap.state == "saved" {
-                            Text("已保存")
+                            Text("Saved")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -119,31 +119,31 @@ public struct WifiSetupSheetView: View {
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle("手动输入隐藏或指定 SSID", isOn: $useManualSSID)
+                        Toggle("Enter hidden or custom SSID manually", isOn: $useManualSSID)
                             .font(.caption)
 
                         if useManualSSID {
                             HStack {
-                                TextField("Wi-Fi 名称 (SSID)", text: $manualSSID)
+                                TextField("Wi-Fi Name (SSID)", text: $manualSSID)
                                     .textFieldStyle(.roundedBorder)
-                                Picker("加密", selection: $manualSecurity) {
+                                Picker("Security", selection: $manualSecurity) {
                                     Text("WPA/WPA2").tag("psk")
-                                    Text("开放网络").tag("nonsec")
+                                    Text("Open Network").tag("nonsec")
                                 }
                                 .frame(maxWidth: 150)
                             }
                         } else if let ap = selectedAP {
-                            Text("准备连接：\(ap.decodedSSID) (\(ap.securityLabel))")
+                            Text("Selected: \(ap.decodedSSID) (\(ap.securityLabel))")
                                 .font(.callout.weight(.medium))
                         } else {
-                            Text("请在上方列表中点选一个要连接的 Wi-Fi 网络")
+                            Text("Select a Wi-Fi network from the list above")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
 
                         let needsPwd = useManualSSID ? (manualSecurity != "nonsec") : (selectedAP?.requiresPassword ?? false)
                         if needsPwd {
-                            SecureField("输入 Wi-Fi 密码", text: $wifiPassword)
+                            SecureField("Enter Wi-Fi Password", text: $wifiPassword)
                                 .textFieldStyle(.roundedBorder)
                         }
 
@@ -155,7 +155,7 @@ public struct WifiSetupSheetView: View {
                                     .lineLimit(2)
                             }
                             Spacer()
-                            Button("连接此 Wi-Fi") {
+                            Button("Connect") {
                                 let ssid = useManualSSID ? manualSSID : (selectedAP?.decodedSSID ?? "")
                                 let sec = useManualSSID ? manualSecurity : (selectedAP?.security ?? "psk")
                                 Task {
@@ -175,7 +175,7 @@ public struct WifiSetupSheetView: View {
             } else {
                 VStack(spacing: 10) {
                     Spacer()
-                    Text("当前电子纸的 Wi-Fi 处于关闭状态。")
+                    Text("Wi-Fi on Digital Paper is currently turned off.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -187,7 +187,7 @@ public struct WifiSetupSheetView: View {
 
             HStack {
                 Spacer()
-                Button("完成") {
+                Button("Done") {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)

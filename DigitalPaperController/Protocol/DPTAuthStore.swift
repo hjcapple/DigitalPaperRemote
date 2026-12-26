@@ -49,15 +49,15 @@ public enum DPTAuthError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .credentialsNotFound:
-            return String(localized: "尚未找到该电子纸的配对密钥。请发起 PIN 码独立配对，或导入已备份的 .dptkey 密钥文件。")
+            return String(localized: "No pairing key found for this Digital Paper. Please start PIN pairing or import a .dptkey backup file.")
         case .invalidPrivateKey(let detail):
-            return String(localized: "无法解析 RSA 私钥: \(detail)")
+            return String(localized: "Failed to parse RSA private key: \(detail)")
         case .keyGenerationFailed(let detail):
-            return String(localized: "生成 RSA-2048 密钥对失败: \(detail)")
+            return String(localized: "Failed to generate RSA-2048 keypair: \(detail)")
         case .signingFailed(let detail):
-            return String(localized: "RSA-SHA256 签名失败: \(detail)")
+            return String(localized: "RSA-SHA256 signing failed: \(detail)")
         case .backupImportFailed(let detail):
-            return String(localized: "导入配对密钥失败: \(detail)")
+            return String(localized: "Failed to import pairing key: \(detail)")
         }
     }
 }
@@ -286,12 +286,12 @@ public enum DPTAuthStore {
     public static func importBackup(from url: URL) throws -> DPTCredentials {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else {
-            throw DPTAuthError.backupImportFailed(String(localized: "文件或目录不存在"))
+            throw DPTAuthError.backupImportFailed(String(localized: "File or folder does not exist"))
         }
 
         if isDir.boolValue {
             guard let loaded = loadFromDirectory(url, isStandalone: false) else {
-                throw DPTAuthError.backupImportFailed(String(localized: "所选目录中未找到有效的 deviceid.dat 和 privatekey.dat"))
+                throw DPTAuthError.backupImportFailed(String(localized: "Valid deviceid.dat and privatekey.dat not found in the selected folder"))
             }
             return try saveToStandaloneStore(
                 clientId: loaded.clientId,
@@ -304,7 +304,7 @@ public enum DPTAuthStore {
             let data = try Data(contentsOf: url)
             let bundle = try JSONDecoder().decode(DPTKeyBackupBundle.self, from: data)
             guard !bundle.clientId.isEmpty, bundle.privateKeyPEM.contains("PRIVATE KEY") else {
-                throw DPTAuthError.backupImportFailed(String(localized: "备份文件格式无效"))
+                throw DPTAuthError.backupImportFailed(String(localized: "Invalid backup file format"))
             }
             return try saveToStandaloneStore(
                 clientId: bundle.clientId,
@@ -331,19 +331,19 @@ public enum DPTAuthStore {
 
         var error: Unmanaged<CFError>?
         guard let privateKey = SecKeyCreateRandomKey(attrs as CFDictionary, &error) else {
-            let msg = error?.takeRetainedValue().localizedDescription ?? "未知错误"
+            let msg = error?.takeRetainedValue().localizedDescription ?? "Unknown error"
             throw DPTAuthError.keyGenerationFailed(msg)
         }
         guard let publicKey = SecKeyCopyPublicKey(privateKey) else {
-            throw DPTAuthError.keyGenerationFailed("无法提取 RSA 公钥")
+            throw DPTAuthError.keyGenerationFailed("Unable to extract RSA public key")
         }
 
         guard let privPKCS1 = SecKeyCopyExternalRepresentation(privateKey, &error) as Data? else {
-            let msg = error?.takeRetainedValue().localizedDescription ?? "导出私钥失败"
+            let msg = error?.takeRetainedValue().localizedDescription ?? "Failed to export private key"
             throw DPTAuthError.keyGenerationFailed(msg)
         }
         guard let pubPKCS1 = SecKeyCopyExternalRepresentation(publicKey, &error) as Data? else {
-            let msg = error?.takeRetainedValue().localizedDescription ?? "导出公钥失败"
+            let msg = error?.takeRetainedValue().localizedDescription ?? "Failed to export public key"
             throw DPTAuthError.keyGenerationFailed(msg)
         }
 
@@ -357,7 +357,7 @@ public enum DPTAuthStore {
     public static func signNonce(_ nonce: String, privateKeyPEM: String) throws -> String {
         let secKey = try loadRSAPrivateKey(fromPEM: privateKeyPEM)
         guard let messageData = nonce.data(using: .isoLatin1) else {
-            throw DPTAuthError.signingFailed("Nonce 编码失败")
+            throw DPTAuthError.signingFailed("Failed to encode challenge nonce")
         }
 
         var error: Unmanaged<CFError>?
@@ -367,7 +367,7 @@ public enum DPTAuthStore {
             messageData as CFData,
             &error
         ) as Data? else {
-            let msg = error?.takeRetainedValue().localizedDescription ?? "未知错误"
+            let msg = error?.takeRetainedValue().localizedDescription ?? "Unknown error"
             throw DPTAuthError.signingFailed(msg)
         }
 
@@ -417,7 +417,7 @@ public enum DPTAuthStore {
             }
         }
 
-        throw DPTAuthError.invalidPrivateKey("不支持的私钥格式")
+        throw DPTAuthError.invalidPrivateKey("Unsupported private key format")
     }
 
     private static func stripPKCS8HeaderIfNeeded(_ der: Data) -> Data {

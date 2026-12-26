@@ -99,7 +99,7 @@
 				};
 			};
 			buildConfigurationList = A100000C0000000000000001 /* Build configuration list for PBXProject "DigitalPaperController" */;
-			developmentRegion = "zh-Hans";
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,

@@ -10,15 +10,15 @@ public enum DPTClientError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .notConnected:
-            return String(localized: "尚未连接到索尼电子纸设备")
+            return String(localized: "Not connected to Sony Digital Paper")
         case .invalidURL(let url):
-            return String(localized: "无效的请求地址: \(url)")
+            return String(localized: "Invalid request URL: \(url)")
         case .httpError(let status, let path, let message):
-            return String(localized: "设备接口返回错误 (\(status)) [\(path)]: \(message)")
+            return String(localized: "Device API error (\(status)) [\(path)]: \(message)")
         case .authenticationFailed(let detail):
-            return String(localized: "设备身份认证失败: \(detail)")
+            return String(localized: "Authentication failed: \(detail)")
         case .pairingRequired(_, let info):
-            return String(localized: "检测到电子纸 \(info.modelName ?? "DPT") (\(info.serialNumber ?? ""))，需要完成首次配对。")
+            return String(localized: "Detected \(info.modelName ?? "DPT") (\(info.serialNumber ?? "")); initial pairing is required.")
         }
     }
 }
@@ -187,7 +187,7 @@ public actor DPTClient {
             allowReauth: false
         )
         guard nonceResp.statusCode == 200 else {
-            throw DPTClientError.authenticationFailed("获取 Nonce 失败 (HTTP \(nonceResp.statusCode))")
+            throw DPTClientError.authenticationFailed("Failed to obtain nonce (HTTP \(nonceResp.statusCode))")
         }
 
         let nonceObj = try JSONDecoder().decode(DPTNonceResponse.self, from: nonceData)
@@ -208,7 +208,7 @@ public actor DPTClient {
         )
 
         guard authResp.statusCode == 204 || authResp.statusCode == 200 else {
-            throw DPTClientError.authenticationFailed("PUT /auth 返回状态码 \(authResp.statusCode)")
+            throw DPTClientError.authenticationFailed("PUT /auth returned status \(authResp.statusCode)")
         }
 
         if let cookieHeader = extractCookieHeader(from: authResp) {

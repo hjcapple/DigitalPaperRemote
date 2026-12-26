@@ -59,7 +59,7 @@ public enum DPTPDFTocExtractor {
         for idx in 0..<count {
             guard let child = parent.child(at: idx) else { continue }
             let rawTitle = (child.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let title = rawTitle.isEmpty ? String(localized: "未命名章节") : rawTitle
+            let title = rawTitle.isEmpty ? String(localized: "Untitled Section") : rawTitle
 
             let pageNum = resolvePageNumber(for: child, in: doc)
             let subItems = parseChildren(of: child, in: doc, level: level + 1)
@@ -115,16 +115,21 @@ public enum DPTPDFTocExtractor {
 
     private static func extractSmartHeadingsFallback(from doc: PDFDocument) -> [DPTTocItem] {
         // Matches:
-        // 1) Chinese/English chapter titles: `第1章 ...`, `第一章 ...`, `Chapter 1 ...`, `附录 A ...`
-        // 2) Top-level numbered chapters: `5. C++14：完成 C++11` (short title <= 24 chars, no sentence comma/period)
-        // 3) Multi-level numbered sections: `4.2.2 范围 for`, `10.6.2 静态分析` (<= 36 chars, no sentence comma/period)
-        guard let cnChapterRegex = try? NSRegularExpression(pattern: #"^(?:第\s*[0-9一二三四五六七八九十百]+\s*[章节篇部卷回]|附录\s*[A-Z0-9一二三四五六七八九十]?|Chapter\s+\d+)\b.*$"#, options: [.caseInsensitive]),
+        // 1) CJK/English chapter titles (e.g. Chapter 1, Di 1 Zhang, Appendix A)
+        // 2) Top-level numbered chapters (e.g. "5. C++14: ...", short title <= 24 chars, no sentence comma/period)
+        // 3) Multi-level numbered sections (e.g. "4.2.2 ...", "10.6.2 ...", <= 36 chars, no sentence comma/period)
+        let cjkNums = "0-9\\u{4E00}\\u{4E8C}\\u{4E09}\\u{56DB}\\u{4E94}\\u{516D}\\u{4E03}\\u{516B}\\u{4E5D}\\u{5341}\\u{767E}"
+        let cjkUnits = "\\u{7AE0}\\u{8282}\\u{7BC0}\\u{7BC7}\\u{90E8}\\u{5377}\\u{56DE}"
+        let cjkAppendix = "\\u{9644}[\\u{5F55}\\u{9304}]"
+        let chapterPattern = "^(?:\\u{7B2C}\\s*[\(cjkNums)]+\\s*[\(cjkUnits)]|\(cjkAppendix)\\s*[A-Z\(cjkNums)]?|Chapter\\s+\\d+)\\b.*$"
+
+        guard let cnChapterRegex = try? NSRegularExpression(pattern: chapterPattern, options: [.caseInsensitive]),
               let topNumberRegex = try? NSRegularExpression(pattern: #"^([1-9][0-9]?)\.\s+([\p{Han}A-Za-z].{1,22})$"#),
               let subSectionRegex = try? NSRegularExpression(pattern: #"^([1-9][0-9]?(?:\.[0-9]{1,2}){1,3})\s+([\p{Han}A-Za-z].{1,34})$"#) else {
             return []
         }
 
-        let forbiddenPunct = CharacterSet(charactersIn: "，。；！）)】")
+        let forbiddenPunct = CharacterSet(charactersIn: "\u{FF0C}\u{3002}\u{FF1B}\u{FF01}\u{FF09})\u{3011}")
         var flat: [FlatHeading] = []
 
         let totalPages = doc.pageCount
@@ -144,7 +149,7 @@ public enum DPTPDFTocExtractor {
             for line in rawLines[startIdx..<endIdx] {
                 if line.rangeOfCharacter(from: forbiddenPunct) != nil { continue }
                 // Skip TOC dot-leader lines (`...... 42`)
-                if line.contains("...") || line.contains("……") || line.contains(" . . ") { continue }
+                if line.contains("...") || line.contains("\u{2026}\u{2026}") || line.contains(" . . ") { continue }
 
                 let nsRange = NSRange(line.startIndex..<line.endIndex, in: line)
 
@@ -155,8 +160,8 @@ public enum DPTPDFTocExtractor {
                     let dots = line[numRange].filter { $0 == "." }.count
                     flat.append(FlatHeading(title: line, pageNumber: pIdx + 1, depth: min(dots, 2)))
                 } else if topNumberRegex.firstMatch(in: line, range: nsRange) != nil {
-                    // Reject numbered list items containing full-width colon explanation sentences (`1. 编译期稳定性：...` where text after `：` > 10 chars)
-                    if let colonIdx = line.firstIndex(of: "：") {
+                    // Reject numbered list items containing full-width colon explanation sentences (> 10 chars after colon)
+                    if let colonIdx = line.firstIndex(of: "\u{FF1A}") {
                         let afterCount = line.distance(from: colonIdx, to: line.endIndex)
                         if afterCount > 11 { continue }
                     }

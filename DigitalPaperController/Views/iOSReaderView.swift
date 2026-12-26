@@ -22,11 +22,11 @@ public struct iOSReaderView: View {
     }
 
     private var leftBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? String(localized: "上一页") : String(localized: "下一页")
+        vm.readingDirection == .leftToRight ? String(localized: "Previous") : String(localized: "Next")
     }
 
     private var rightBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? String(localized: "下一页") : String(localized: "上一页")
+        vm.readingDirection == .leftToRight ? String(localized: "Next") : String(localized: "Previous")
     }
 
     public var body: some View {
@@ -47,7 +47,7 @@ public struct iOSReaderView: View {
                 } label: {
                     Image(systemName: vm.autoMirrorScreen ? "eye.fill" : "hand.tap.fill")
                 }
-                .accessibilityLabel(vm.autoMirrorScreen ? String(localized: "切换为纯遥控板") : String(localized: "切换为画面同步"))
+                .accessibilityLabel(vm.autoMirrorScreen ? String(localized: "Switch to Touchpad Remote") : String(localized: "Switch to Screen Mirror"))
 
                 Button {
                     showTOCSheet = true
@@ -55,14 +55,14 @@ public struct iOSReaderView: View {
                 } label: {
                     Image(systemName: "list.bullet.indent")
                 }
-                .accessibilityLabel("章节目录")
+                .accessibilityLabel("Table of Contents")
 
                 // Clean single-level menu (zero nested submenus!)
                 Menu {
                     Button {
                         Task { await vm.refreshScreenImage() }
                     } label: {
-                        Label("刷新电子纸画面", systemImage: "arrow.clockwise")
+                        Label("Refresh Screen", systemImage: "arrow.clockwise")
                     }
                     .disabled(!vm.isConnected || vm.isRefreshingScreen)
 
@@ -73,7 +73,7 @@ public struct iOSReaderView: View {
                             }
                         }
                     } label: {
-                        Label("保存 / 分享高清截图...", systemImage: "camera")
+                        Label("Save / Share HD Screenshot...", systemImage: "camera")
                     }
                     .disabled(!vm.isConnected)
 
@@ -84,8 +84,8 @@ public struct iOSReaderView: View {
                     } label: {
                         Label(
                             vm.readingDirection == .leftToRight
-                                ? String(localized: "切换为日漫方向 (点左下一页)")
-                                : String(localized: "切换为常规方向 (点右下一页)"),
+                                ? String(localized: "Switch to Manga / RTL (Tap Left for Next)")
+                                : String(localized: "Switch to Standard Direction (Tap Right for Next)"),
                             systemImage: "arrow.left.arrow.right"
                         )
                     }
@@ -95,7 +95,7 @@ public struct iOSReaderView: View {
                     Button {
                         showSettingsSheet = true
                     } label: {
-                        Label("阅读与设备设置...", systemImage: "gearshape")
+                        Label("Reading & Device Settings...", systemImage: "gearshape")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -111,18 +111,18 @@ public struct iOSReaderView: View {
         .sheet(item: $shareItem) { item in
             iOSActivityShareSheet(items: [item.url])
         }
-        .alert("跳转到指定页码", isPresented: $showJumpAlert) {
+        .alert("Go to Page", isPresented: $showJumpAlert) {
             TextField("1 ~ \(vm.totalPages)", text: $jumpPageInput)
                 .keyboardType(.numberPad)
-            Button("跳转") {
+            Button("Go") {
                 if let p = Int(jumpPageInput.trimmingCharacters(in: .whitespaces)) {
                     fireHaptic()
                     vm.jumpToPage(p)
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("当前共 \(vm.totalPages) 页")
+            Text("\(vm.totalPages) pages total")
         }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = vm.keepPhoneAwakeInReader
@@ -291,7 +291,7 @@ public struct iOSReaderView: View {
                 .foregroundStyle(.primary)
 
             if let ms = vm.lastActionLatencyMs {
-                Text("无线指令延迟 \(ms) ms")
+                Text("Wireless latency \(ms) ms")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
@@ -303,11 +303,11 @@ public struct iOSReaderView: View {
 
             VStack(spacing: 6) {
                 Text(vm.readingDirection == .leftToRight
-                     ? String(localized: "轻点左半屏：上一页  ·  轻点右半屏：下一页")
-                     : String(localized: "日漫模式 · 轻点左半屏：下一页  ·  轻点右半屏：上一页"))
+                     ? String(localized: "Tap Left: Previous Page  ·  Tap Right: Next Page")
+                     : String(localized: "Manga Mode · Tap Left: Next Page  ·  Tap Right: Previous Page"))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
-                Text("支持左右滑动手势翻页；点右上角眼睛图标开启画面同步")
+                Text("Swipe left or right to turn pages; tap the eye icon above to enable screen mirroring")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
@@ -381,7 +381,7 @@ public struct iOSReaderView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
-                        Text("上一页")
+                        Text("Previous")
                     }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
@@ -407,7 +407,7 @@ public struct iOSReaderView: View {
                     vm.nextPage()
                 } label: {
                     HStack(spacing: 4) {
-                        Text("下一页")
+                        Text("Next")
                         Image(systemName: "chevron.right")
                     }
                     .font(.subheadline.weight(.semibold))
@@ -450,7 +450,7 @@ private struct iOSTOCSheetView: View {
                 if vm.isLoadingTOC {
                     VStack(spacing: 12) {
                         ProgressView()
-                        Text("正在同步并解析本书章节目录...")
+                        Text("Loading Table of Contents...")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -460,7 +460,7 @@ private struct iOSTOCSheetView: View {
                         Image(systemName: "list.bullet.indent")
                             .font(.system(size: 32, weight: .light))
                             .foregroundStyle(.tertiary)
-                        Text(vm.tocItems.isEmpty ? String(localized: "本书未识别到章节目录") : String(localized: "没有匹配的章节"))
+                        Text(vm.tocItems.isEmpty ? String(localized: "No Table of Contents Found") : String(localized: "No Matching Chapters"))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -485,7 +485,7 @@ private struct iOSTOCSheetView: View {
                                     .foregroundStyle(item.id == currentId ? Color.accentColor : .primary)
                                     .lineLimit(2)
                                 Spacer()
-                                Text("第 \(item.pageNumber) 页")
+                                Text("p. \(item.pageNumber)")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
@@ -494,9 +494,9 @@ private struct iOSTOCSheetView: View {
                     .listStyle(.plain)
                 }
             }
-            .navigationTitle("章节目录")
+            .navigationTitle("Table of Contents")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $vm.tocSearchQuery, prompt: "搜索章节标题")
+            .searchable(text: $vm.tocSearchQuery, prompt: "Search chapters")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -507,7 +507,7 @@ private struct iOSTOCSheetView: View {
                     .disabled(vm.isLoadingTOC)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("关闭") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
             }
         }

@@ -17,9 +17,9 @@ public struct PairingSheetView: View {
                     .foregroundStyle(Color.accentColor)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("索尼电子纸独立配对向导")
+                    Text("Sony Digital Paper Pairing")
                         .font(.title3.weight(.bold))
-                    Text("无需官方 App，也无需触摸电子纸屏幕")
+                    Text("No official app or touch input on the Digital Paper screen required")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -37,12 +37,12 @@ public struct PairingSheetView: View {
                         .font(.callout)
                         .multilineTextAlignment(.center)
                     #if os(macOS)
-                    Text("请确保电子纸已通过 USB 数据线或同一 Wi-Fi 连接且处于开机状态。")
+                    Text("Ensure Digital Paper is powered on and connected via USB cable or the same Wi-Fi network.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     #else
-                    Text("请确保 iPhone 与电子纸连接在同一个 Wi-Fi 网络且电子纸处于唤醒状态。")
+                    Text("Make sure your iPhone and Digital Paper are on the same Wi-Fi network and the reader is awake.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -55,18 +55,18 @@ public struct PairingSheetView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.green)
-                        Text("已触发配对：\(deviceTitle)")
+                        Text("Pairing initiated: \(deviceTitle)")
                             .font(.subheadline.weight(.semibold))
                     }
 
-                    Text("请看一眼索尼电子纸墨水屏，屏幕上已自动弹出一串数字 PIN 码（无需点击墨水屏），请在下方输入该数字：")
+                    Text("A numeric PIN is now displayed on your Sony Digital Paper screen (no need to touch the E-Ink screen). Enter the PIN below:")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     HStack {
                         Spacer()
-                        TextField("输入屏幕上的 PIN 码", text: $vm.pairingPINInput)
+                        TextField("Enter PIN", text: $vm.pairingPINInput)
                             .focused($isPINFocused)
                             .font(.system(size: 26, weight: .bold, design: .monospaced))
                             .multilineTextAlignment(.center)
@@ -97,7 +97,7 @@ public struct PairingSheetView: View {
                 VStack(spacing: 14) {
                     ProgressView()
                         .controlSize(.large)
-                    Text("正在校验 PIN 码、生成 RSA-2048 密钥对并完成设备初始化...")
+                    Text("Verifying PIN, generating RSA-2048 keypair, and initializing device...")
                         .font(.callout)
                         .multilineTextAlignment(.center)
                 }
@@ -105,7 +105,7 @@ public struct PairingSheetView: View {
 
             case .failed(let reason):
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("配对未能发起", systemImage: "xmark.octagon.fill")
+                    Label("Pairing Failed", systemImage: "xmark.octagon.fill")
                         .font(.headline)
                         .foregroundStyle(.red)
                     Text(reason)
@@ -114,13 +114,13 @@ public struct PairingSheetView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     HStack {
-                        TextField("电子纸 IP 或 digitalpaper.local", text: $vm.wifiHostFallback)
+                        TextField("Device IP or digitalpaper.local", text: $vm.wifiHostFallback)
                             .textFieldStyle(.roundedBorder)
                             #if os(iOS)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             #endif
-                        Button("重试") {
+                        Button("Retry") {
                             Task { await vm.beginStandalonePairing() }
                         }
                         .buttonStyle(.borderedProminent)
@@ -132,7 +132,7 @@ public struct PairingSheetView: View {
             Divider()
 
             HStack {
-                Button("导入 .dptkey 备份...") {
+                Button("Import .dptkey Backup...") {
                     #if os(macOS)
                     vm.importKeyBackup()
                     #else
@@ -151,13 +151,13 @@ public struct PairingSheetView: View {
 
                 Spacer()
 
-                Button("取消") {
+                Button("Cancel") {
                     Task { await vm.cancelStandalonePairing() }
                 }
                 .keyboardShortcut(.cancelAction)
 
                 if case .awaitingPIN = vm.pairingStage {
-                    Button("完成配对") {
+                    Button("Pair & Connect") {
                         Task { await vm.submitPairingPIN() }
                     }
                     .buttonStyle(.borderedProminent)

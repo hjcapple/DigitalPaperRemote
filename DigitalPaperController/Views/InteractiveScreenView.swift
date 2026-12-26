@@ -112,11 +112,11 @@ public struct InteractiveScreenView: View {
     }
 
     private var leftBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? String(localized: "上一页") : String(localized: "下一页")
+        vm.readingDirection == .leftToRight ? String(localized: "Previous") : String(localized: "Next")
     }
 
     private var rightBadgeTitle: String {
-        vm.readingDirection == .leftToRight ? String(localized: "下一页") : String(localized: "上一页")
+        vm.readingDirection == .leftToRight ? String(localized: "Next") : String(localized: "Previous")
     }
 
     private var showLeftBadge: Bool {
@@ -288,7 +288,7 @@ public struct InteractiveScreenView: View {
                 .padding(.horizontal, 24)
 
             if vm.activeDocumentId != nil {
-                Text("第 \(vm.currentPage) / \(vm.totalPages) 页")
+                Text("Page \(vm.currentPage) of \(vm.totalPages)")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.accentColor)
@@ -296,11 +296,11 @@ public struct InteractiveScreenView: View {
 
             VStack(spacing: 6) {
                 Text(vm.readingDirection == .leftToRight
-                     ? String(localized: "鼠标左键点左侧：上一页  ·  点右侧：下一页")
-                     : String(localized: "日漫模式 · 鼠标左键点左侧：下一页  ·  点右侧：上一页"))
+                     ? String(localized: "Left-Click Left: Previous Page  ·  Click Right: Next Page")
+                     : String(localized: "Manga Mode · Left-Click Left: Next Page  ·  Click Right: Previous Page"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Text("在任意位置点「鼠标右键」固定返回上一页；支持键盘 ← → / 空格 翻页")
+                Text("Right-click anywhere to go back one page; ← → and Space keys also turn pages")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }

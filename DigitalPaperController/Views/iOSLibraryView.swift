@@ -88,7 +88,7 @@ public enum iOSDocumentPicker {
     }
 }
 
-/// Top-level iPhone root view using idiomatic iOS bottom TabView (`书库` | `设置`),
+/// Top-level iPhone root view using idiomatic iOS bottom TabView (`Library` | `Settings`),
 /// keeping the Book Library and Reader menus flat and uncluttered.
 public struct iOSMainTabView: View {
     public enum Tab: Hashable {
@@ -110,13 +110,13 @@ public struct iOSMainTabView: View {
                 onSwitchToSettingsTab: { selectedTab = .settings }
             )
             .tabItem {
-                Label("书库", systemImage: "books.vertical.fill")
+                Label("Library", systemImage: "books.vertical.fill")
             }
             .tag(Tab.library)
 
             iOSSettingsView(vm: vm, isModalSheet: false)
                 .tabItem {
-                    Label("设置", systemImage: "gearshape.fill")
+                    Label("Settings", systemImage: "gearshape.fill")
                 }
                 .tag(Tab.settings)
         }
@@ -131,7 +131,7 @@ public struct iOSMainTabView: View {
             }
         }
         .alert(
-            vm.pendingPowerAction?.title ?? String(localized: "电源控制"),
+            vm.pendingPowerAction?.title ?? String(localized: "Power Control"),
             isPresented: Binding(
                 get: { vm.pendingPowerAction != nil },
                 set: { if !$0 { vm.pendingPowerAction = nil } }
@@ -142,7 +142,7 @@ public struct iOSMainTabView: View {
                 Task { await vm.performPowerAction(action) }
                 vm.pendingPowerAction = nil
             }
-            Button("取消", role: .cancel) { vm.pendingPowerAction = nil }
+            Button("Cancel", role: .cancel) { vm.pendingPowerAction = nil }
         } message: { action in
             Text(action.confirmationMessage)
         }
@@ -183,7 +183,7 @@ public struct iOSLibraryView: View {
                     let docs = vm.filteredDocuments
 
                     if !folders.isEmpty {
-                        Section(vm.searchQuery.isEmpty ? String(localized: "文件夹") : String(localized: "匹配的文件夹")) {
+                        Section(vm.searchQuery.isEmpty ? String(localized: "Folders") : String(localized: "Matching Folders")) {
                             ForEach(folders) { folder in
                                 folderRow(folder)
                             }
@@ -221,8 +221,8 @@ public struct iOSLibraryView: View {
                     }
                 }
             }
-            .navigationTitle("书库")
-            .searchable(text: $vm.searchQuery, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索书名或文件夹")
+            .navigationTitle("Library")
+            .searchable(text: $vm.searchQuery, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search books or folders")
             .refreshable {
                 if vm.isConnected {
                     await vm.refreshAllState(includeScreenshot: false)
@@ -248,7 +248,7 @@ public struct iOSLibraryView: View {
                             .font(.system(size: 17))
                     }
                     .disabled(vm.isBusyDocumentOp)
-                    .accessibilityLabel("导入 PDF 书籍")
+                    .accessibilityLabel("Import PDF Book")
 
                     Menu {
                         Button {
@@ -260,7 +260,7 @@ public struct iOSLibraryView: View {
                                 showNotConnectedImportAlert = true
                             }
                         } label: {
-                            Label("新建分类文件夹...", systemImage: "folder.badge.plus")
+                            Label("New Category Folder...", systemImage: "folder.badge.plus")
                         }
 
                         Divider()
@@ -289,21 +289,21 @@ public struct iOSLibraryView: View {
             .sheet(item: $shareItem) { item in
                 iOSActivityShareSheet(items: [item.url])
             }
-            .alert("尚未连接到电子纸", isPresented: $showNotConnectedImportAlert) {
-                Button("立即重连") {
+            .alert("Not Connected to Digital Paper", isPresented: $showNotConnectedImportAlert) {
+                Button("Reconnect Now") {
                     Task { await vm.connectAutomatically() }
                 }
-                Button("前往设置") {
+                Button("Open Settings") {
                     onSwitchToSettingsTab()
                 }
-                Button("取消", role: .cancel) {}
+                Button("Cancel", role: .cancel) {}
             } message: {
-                Text("请先确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且已完成配对。")
+                Text("Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi and paired.")
             }
             .confirmationDialog(
                 entryPendingDeletion?.isFolder == true
-                    ? String(localized: "确定删除此文件夹及其内所有文档吗？")
-                    : String(localized: "确定从电子纸删除此文档吗？"),
+                    ? String(localized: "Delete this folder and all its contents?")
+                    : String(localized: "Delete this document from Digital Paper?"),
                 isPresented: Binding(
                     get: { entryPendingDeletion != nil },
                     set: { if !$0 { entryPendingDeletion = nil } }
@@ -311,45 +311,45 @@ public struct iOSLibraryView: View {
                 presenting: entryPendingDeletion
             ) { entry in
                 Button(
-                    entry.isFolder ? String(localized: "删除文件夹「\(entry.entryName)」") : String(localized: "删除《\(entry.entryName)》"),
+                    entry.isFolder ? String(localized: "Delete Folder “\(entry.entryName)”") : String(localized: "Delete “\(entry.entryName)”"),
                     role: .destructive
                 ) {
                     Task { await vm.deleteEntryFromDevice(entry) }
                     entryPendingDeletion = nil
                 }
-                Button("取消", role: .cancel) { entryPendingDeletion = nil }
+                Button("Cancel", role: .cancel) { entryPendingDeletion = nil }
             }
-            .alert("新建文件夹", isPresented: $showNewFolderAlert) {
-                TextField("文件夹名称", text: $newFolderNameInput)
-                Button("创建") {
+            .alert("New Folder", isPresented: $showNewFolderAlert) {
+                TextField("Folder Name", text: $newFolderNameInput)
+                Button("Create") {
                     let name = newFolderNameInput
                     let parent = newFolderParentId
                     newFolderNameInput = ""
                     newFolderParentId = nil
                     Task { await vm.createNewFolder(name: name, inParentId: parent) }
                 }
-                Button("取消", role: .cancel) {
+                Button("Cancel", role: .cancel) {
                     newFolderNameInput = ""
                     newFolderParentId = nil
                 }
             }
             .alert(
-                entryPendingRename?.isFolder == true ? String(localized: "重命名文件夹") : String(localized: "重命名文档"),
+                entryPendingRename?.isFolder == true ? String(localized: "Rename Folder") : String(localized: "Rename Document"),
                 isPresented: Binding(
                     get: { entryPendingRename != nil },
                     set: { if !$0 { entryPendingRename = nil } }
                 ),
                 presenting: entryPendingRename
             ) { entry in
-                TextField("新名称", text: $renameInput)
-                Button("保存") {
+                TextField("New Name", text: $renameInput)
+                Button("Save") {
                     let targetName = renameInput
                     entryPendingRename = nil
                     Task { await vm.renameEntry(entry, to: targetName) }
                 }
-                Button("取消", role: .cancel) { entryPendingRename = nil }
+                Button("Cancel", role: .cancel) { entryPendingRename = nil }
             } message: { entry in
-                Text("原名称：\(entry.entryName)")
+                Text("Current name: \(entry.entryName)")
             }
         }
     }
@@ -395,14 +395,14 @@ public struct iOSLibraryView: View {
                             }
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("正在电子纸上阅读 · 点击继续翻页")
+                                Text("Now Reading on Digital Paper · Tap to Control")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Color.accentColor)
                                 Text(vm.windowDisplayTitle)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
-                                Text("第 \(vm.currentPage) / \(vm.totalPages) 页")
+                                Text("Page \(vm.currentPage) of \(vm.totalPages)")
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
@@ -432,18 +432,18 @@ public struct iOSLibraryView: View {
                             .font(.subheadline.weight(.medium))
                     }
 
-                    Text("请确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且电子纸处于唤醒状态；首次连接可在底部「设置」中完成配对或导入密钥。")
+                    Text("Ensure iPhone and Sony Digital Paper are on the same Wi-Fi and awake. For first-time setup, open Settings below to pair or import a key.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
                     HStack(spacing: 10) {
-                        Button("重连 Wi-Fi") {
+                        Button("Reconnect Wi-Fi") {
                             Task { await vm.connectAutomatically() }
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
 
-                        Button("前往设置与配对") {
+                        Button("Settings & Pairing") {
                             onSwitchToSettingsTab()
                         }
                         .buttonStyle(.bordered)
@@ -460,7 +460,7 @@ public struct iOSLibraryView: View {
     private var scopeAndBreadcrumbSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Picker("浏览范围", selection: $vm.libraryScope) {
+                Picker("Scope", selection: $vm.libraryScope) {
                     ForEach(ControllerViewModel.LibraryScope.allCases) { sc in
                         Text(sc.label).tag(sc)
                     }
@@ -518,7 +518,7 @@ public struct iOSLibraryView: View {
                     Text(folder.entryName)
                         .font(.body.weight(.medium))
                         .foregroundStyle(.primary)
-                    Text("\(vm.childCount(inFolder: folder.entryId)) 项 · \(folder.entryPath)")
+                    Text("\(vm.childCount(inFolder: folder.entryId)) items · \(folder.entryPath)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -536,13 +536,13 @@ public struct iOSLibraryView: View {
             Button(role: .destructive) {
                 entryPendingDeletion = folder
             } label: {
-                Label("删除", systemImage: "trash")
+                Label("Delete", systemImage: "trash")
             }
             Button {
                 renameInput = folder.entryName
                 entryPendingRename = folder
             } label: {
-                Label("重命名", systemImage: "pencil")
+                Label("Rename", systemImage: "pencil")
             }
             .tint(.orange)
         }
@@ -550,33 +550,33 @@ public struct iOSLibraryView: View {
             Button {
                 vm.enterFolder(folder.entryId)
             } label: {
-                Label("进入文件夹", systemImage: "folder")
+                Label("Enter Folder", systemImage: "folder")
             }
             Button {
                 newFolderParentId = folder.entryId
                 newFolderNameInput = ""
                 showNewFolderAlert = true
             } label: {
-                Label("新建子文件夹...", systemImage: "folder.badge.plus")
+                Label("New Subfolder...", systemImage: "folder.badge.plus")
             }
             Button {
                 renameInput = folder.entryName
                 entryPendingRename = folder
             } label: {
-                Label("重命名文件夹...", systemImage: "pencil")
+                Label("Rename Folder...", systemImage: "pencil")
             }
             if !vm.validMoveTargets(for: folder).isEmpty {
                 Button {
                     entryPendingMove = folder
                 } label: {
-                    Label("移动文件夹到...", systemImage: "folder.badge.gearshape")
+                    Label("Move Folder to...", systemImage: "folder.badge.gearshape")
                 }
             }
             Divider()
             Button(role: .destructive) {
                 entryPendingDeletion = folder
             } label: {
-                Label("删除文件夹...", systemImage: "trash")
+                Label("Delete Folder...", systemImage: "trash")
             }
         }
     }
@@ -603,7 +603,7 @@ public struct iOSLibraryView: View {
                             .lineLimit(2)
 
                         if isCurrent {
-                            Text("阅读中")
+                            Text("Reading")
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(Color.accentColor)
                                 .padding(.horizontal, 6)
@@ -615,7 +615,7 @@ public struct iOSLibraryView: View {
                     HStack(spacing: 8) {
                         ProgressView(value: min(1.0, max(0.0, progress)))
                             .frame(width: 48)
-                        Text("第 \(doc.currentPageInt)/\(doc.totalPageInt) 页")
+                        Text("Page \(doc.currentPageInt)/\(doc.totalPageInt)")
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                         Text("· \(ByteCountFormatter.string(fromByteCount: doc.fileSizeBytes, countStyle: .file))")
@@ -636,12 +636,12 @@ public struct iOSLibraryView: View {
             Button(role: .destructive) {
                 entryPendingDeletion = doc
             } label: {
-                Label("删除", systemImage: "trash")
+                Label("Delete", systemImage: "trash")
             }
             Button {
                 entryPendingMove = doc
             } label: {
-                Label("移动", systemImage: "folder")
+                Label("Move", systemImage: "folder")
             }
             .tint(.blue)
         }
@@ -650,7 +650,7 @@ public struct iOSLibraryView: View {
                 Button {
                     openBookAndEnterReader(doc, atLastPage: false)
                 } label: {
-                    Label("从第1页", systemImage: "arrow.counterclockwise")
+                    Label("Page 1", systemImage: "arrow.counterclockwise")
                 }
                 .tint(.orange)
             }
@@ -659,13 +659,13 @@ public struct iOSLibraryView: View {
             Button {
                 openBookAndEnterReader(doc, atLastPage: true)
             } label: {
-                Label("打开并进入翻页（第 \(doc.currentPageInt) 页）", systemImage: "book")
+                Label("Open & Control (Page \(doc.currentPageInt))", systemImage: "book")
             }
             if doc.currentPageInt > 1 {
                 Button {
                     openBookAndEnterReader(doc, atLastPage: false)
                 } label: {
-                    Label("从第 1 页重新打开", systemImage: "arrow.counterclockwise")
+                    Label("Open from Page 1", systemImage: "arrow.counterclockwise")
                 }
             }
             Divider()
@@ -673,12 +673,12 @@ public struct iOSLibraryView: View {
                 renameInput = (doc.entryName as NSString).deletingPathExtension
                 entryPendingRename = doc
             } label: {
-                Label("重命名文档...", systemImage: "pencil")
+                Label("Rename Document...", systemImage: "pencil")
             }
             Button {
                 entryPendingMove = doc
             } label: {
-                Label("移动到文件夹...", systemImage: "folder")
+                Label("Move to Folder...", systemImage: "folder")
             }
             Button {
                 Task {
@@ -687,27 +687,27 @@ public struct iOSLibraryView: View {
                     }
                 }
             } label: {
-                Label("导出 / 分享 PDF（含手写笔记）...", systemImage: "square.and.arrow.up")
+                Label("Export / Share PDF (with Notes)...", systemImage: "square.and.arrow.up")
             }
             Divider()
             Button(role: .destructive) {
                 entryPendingDeletion = doc
             } label: {
-                Label("从电子纸删除...", systemImage: "trash")
+                Label("Delete from Digital Paper...", systemImage: "trash")
             }
         }
     }
 
     private var emptyDocumentsRow: some View {
         VStack(spacing: 10) {
-            Text(vm.isConnected ? String(localized: "当前位置暂无 PDF 文档") : String(localized: "连接电子纸后将显示书库列表"))
+            Text(vm.isConnected ? String(localized: "No PDF Documents Here") : String(localized: "Connect to Digital Paper to view your library"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if vm.isConnected {
                 Button {
                     triggerPDFImportFlow()
                 } label: {
-                    Label("从手机文件导入 PDF 并打开", systemImage: "doc.badge.plus")
+                    Label("Import PDF from Files & Open", systemImage: "doc.badge.plus")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
@@ -733,7 +733,7 @@ public struct iOSLibraryView: View {
                     Text(shortBatteryLabel)
                         .font(.caption.weight(.medium))
                 } else {
-                    Text("未连接")
+                    Text("Disconnected")
                         .font(.caption.weight(.medium))
                 }
             }
@@ -749,11 +749,11 @@ public struct iOSLibraryView: View {
 
     private func docsSectionTitle(count: Int) -> String {
         if !vm.searchQuery.isEmpty {
-            return String(localized: "匹配的书籍 (\(count))")
+            return String(localized: "Matching Books (\(count))")
         }
         return vm.libraryScope == .folders
-            ? String(localized: "当前文件夹书籍 (\(count))")
-            : String(localized: "全部书籍 (\(count))")
+            ? String(localized: "Folder Books (\(count))")
+            : String(localized: "All Books (\(count))")
     }
 
     private func cleanBookName(_ raw: String) -> String {
@@ -793,11 +793,11 @@ public struct iOSLibraryView: View {
                     }
                 }
             }
-            .navigationTitle("移动「\(entry.entryName)」到")
+            .navigationTitle("Move “\(entry.entryName)” to")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { entryPendingMove = nil }
+                    Button("Cancel") { entryPendingMove = nil }
                 }
             }
         }

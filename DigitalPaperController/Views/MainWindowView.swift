@@ -82,11 +82,11 @@ public struct MainWindowView: View {
                             Button {
                                 vm.promptAndUploadPDF()
                             } label: {
-                                Label("导入 PDF", systemImage: "plus")
+                                Label("Import PDF", systemImage: "plus")
                             }
                             .labelStyle(.titleAndIcon)
                             .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-                            .help("从 Mac 选择 PDF 导入电子纸并立即打开 (⌘O)")
+                            .help("Import PDF from Mac to Digital Paper and open immediately (⌘O)")
                         }
                     }
                 }
@@ -139,8 +139,8 @@ public struct MainWindowView: View {
         // Delete Entry Confirmation
         .confirmationDialog(
             entryPendingDeletion?.isFolder == true
-                ? String(localized: "确定要删除此文件夹及其内部所有文件吗？")
-                : String(localized: "确定要从电子纸删除此文档吗？"),
+                ? String(localized: "Delete this folder and all files inside it?")
+                : String(localized: "Are you sure you want to delete this document from Digital Paper?"),
             isPresented: Binding(
                 get: { entryPendingDeletion != nil },
                 set: { if !$0 { entryPendingDeletion = nil } }
@@ -148,53 +148,53 @@ public struct MainWindowView: View {
             presenting: entryPendingDeletion
         ) { entry in
             Button(
-                entry.isFolder ? String(localized: "删除文件夹「\(entry.entryName)」") : String(localized: "从设备删除《\(entry.entryName)》"),
+                entry.isFolder ? String(localized: "Delete Folder “\(entry.entryName)”") : String(localized: "Delete “\(entry.entryName)” from Device"),
                 role: .destructive
             ) {
                 Task { await vm.deleteEntryFromDevice(entry) }
                 entryPendingDeletion = nil
             }
-            Button("取消", role: .cancel) {
+            Button("Cancel", role: .cancel) {
                 entryPendingDeletion = nil
             }
         }
         // New Folder Prompt Alert
-        .alert("新建文件夹", isPresented: $showNewFolderAlert) {
-            TextField("文件夹名称", text: $newFolderNameInput)
-            Button("创建") {
+        .alert("New Folder", isPresented: $showNewFolderAlert) {
+            TextField("Folder Name", text: $newFolderNameInput)
+            Button("Create") {
                 let name = newFolderNameInput
                 let parent = newFolderParentId
                 newFolderNameInput = ""
                 newFolderParentId = nil
                 Task { await vm.createNewFolder(name: name, inParentId: parent) }
             }
-            Button("取消", role: .cancel) {
+            Button("Cancel", role: .cancel) {
                 newFolderNameInput = ""
                 newFolderParentId = nil
             }
         } message: {
-            Text("将在电子纸中创建新的分类文件夹")
+            Text("Create a new folder on your Digital Paper")
         }
         // Rename Entry Prompt Alert
         .alert(
-            entryPendingRename?.isFolder == true ? String(localized: "重命名文件夹") : String(localized: "重命名文档"),
+            entryPendingRename?.isFolder == true ? String(localized: "Rename Folder") : String(localized: "Rename Document"),
             isPresented: Binding(
                 get: { entryPendingRename != nil },
                 set: { if !$0 { entryPendingRename = nil } }
             ),
             presenting: entryPendingRename
         ) { entry in
-            TextField("新名称", text: $renameInput)
-            Button("保存") {
+            TextField("New Name", text: $renameInput)
+            Button("Save") {
                 let targetName = renameInput
                 entryPendingRename = nil
                 Task { await vm.renameEntry(entry, to: targetName) }
             }
-            Button("取消", role: .cancel) {
+            Button("Cancel", role: .cancel) {
                 entryPendingRename = nil
             }
         } message: { entry in
-            Text("原名称：\(entry.entryName)")
+            Text("Current name: \(entry.entryName)")
         }
     }
 
@@ -204,17 +204,17 @@ public struct MainWindowView: View {
     private var detailToolbarContent: some ToolbarContent {
         if vm.viewingPanes.count > 1 {
             ToolbarItem(placement: .principal) {
-                Picker("分屏目标", selection: Binding(
+                Picker("Split View Target", selection: Binding(
                     get: { vm.selectedPaneIndex },
                     set: { vm.selectViewingPane(at: $0) }
                 )) {
                     ForEach(Array(vm.viewingPanes.enumerated()), id: \.offset) { idx, pane in
-                        Text(pane.position == "right" ? String(localized: "右侧文档") : String(localized: "左侧文档")).tag(idx)
+                        Text(pane.position == "right" ? String(localized: "Right Pane") : String(localized: "Left Pane")).tag(idx)
                     }
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 150)
-                .help("电子纸当前处于双文档分屏模式，选择鼠标翻页要控制哪一侧")
+                .help("Digital Paper is in side-by-side split view; choose which document to control")
             }
         }
 
@@ -222,27 +222,27 @@ public struct MainWindowView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Toggle(isOn: $vm.autoMirrorScreen) {
                 Label(
-                    vm.autoMirrorScreen ? String(localized: "同步画面") : String(localized: "纯触控板"),
+                    vm.autoMirrorScreen ? String(localized: "Mirror") : String(localized: "Touchpad"),
                     systemImage: vm.autoMirrorScreen ? "eye.fill" : "hand.tap.fill"
                 )
             }
-            .help("开启：翻页后自动同步电子纸画面到 Mac；关闭：纯触控板极速模式（不传截图，适合直接看电子纸实体屏）")
+            .help("On: Auto-sync E-Ink screen to Mac after page turns; Off: Fast touchpad mode (no screenshot transfer, ideal when looking directly at the E-Ink screen)")
 
             Button {
                 Task { await vm.refreshScreenImage() }
             } label: {
-                Label("刷新画面", systemImage: "arrow.clockwise")
+                Label("Refresh", systemImage: "arrow.clockwise")
             }
             .disabled(!vm.isConnected || vm.isRefreshingScreen)
-            .help("立即刷新一次电子纸屏幕画面 (⌘R)")
+            .help("Refresh Digital Paper screen now (⌘R)")
 
             Button {
                 vm.saveHighResScreenshotPNG()
             } label: {
-                Label("保存截图", systemImage: "camera")
+                Label("Screenshot", systemImage: "camera")
             }
             .disabled(!vm.isConnected)
-            .help("保存 1650×2200 无损 PNG 截图到 Mac (⇧⌘S)")
+            .help("Save 1650×2200 lossless PNG screenshot to Mac (⇧⌘S)")
         }
 
         if #available(macOS 26.0, *) {
@@ -254,14 +254,14 @@ public struct MainWindowView: View {
             Button {
                 onToggleMiniRemote()
             } label: {
-                Label("迷你悬浮窗", systemImage: "pip.enter")
+                Label("Mini Remote", systemImage: "pip.enter")
             }
-            .help("打开置顶迷你翻页悬浮窗，边写笔记边点鼠标翻页且不抢键盘焦点 (⇧⌘M)")
+            .help("Open floating mini remote to turn pages without stealing keyboard focus (⇧⌘M)")
 
             Toggle(isOn: $vm.showTOCInspector) {
-                Label("目录", systemImage: "list.bullet.indent")
+                Label("Contents", systemImage: "list.bullet.indent")
             }
-            .help("在阅读区右侧展开/收起当前书籍的章节目录 (⌘T)")
+            .help("Show or hide Table of Contents inspector (⌘T)")
         }
 
         if #available(macOS 26.0, *) {
@@ -271,9 +271,9 @@ public struct MainWindowView: View {
         // Group 3: Global Settings
         ToolbarItem(placement: .primaryAction) {
             SettingsLink {
-                Label("设置", systemImage: "gearshape")
+                Label("Settings", systemImage: "gearshape")
             }
-            .help("打开偏好设置：管理阅读习惯、防休眠、Wi-Fi、配对备份与远程电源 (⌘,)")
+            .help("Open Settings: reading preferences, auto-sleep, Wi-Fi, pairing backup & power (⌘,)")
         }
     }
 
@@ -281,8 +281,8 @@ public struct MainWindowView: View {
 
     private var sidebarContainer: some View {
         VStack(spacing: 0) {
-            // 1. Segmented Scope Tab (`全部书籍` | `按文件夹`) — aligned with iPhone design
-            Picker("浏览范围", selection: $vm.libraryScope) {
+            // 1. Segmented Scope Tab (`All Books` | `By Folder`) — aligned with iPhone design
+            Picker("Scope", selection: $vm.libraryScope) {
                 ForEach(ControllerViewModel.LibraryScope.allCases) { sc in
                     Text(sc.label).tag(sc)
                 }
@@ -298,7 +298,7 @@ public struct MainWindowView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                TextField("搜索书名或文件夹...", text: $vm.searchQuery)
+                TextField("Search books or folders...", text: $vm.searchQuery)
                     .textFieldStyle(.plain)
                     .font(.callout)
                 if !vm.searchQuery.isEmpty {
@@ -336,7 +336,7 @@ public struct MainWindowView: View {
             } else {
                 List(selection: $vm.selectedSidebarEntryId) {
                     if !folders.isEmpty {
-                        Section(vm.searchQuery.isEmpty ? String(localized: "文件夹") : String(localized: "匹配的文件夹")) {
+                        Section(vm.searchQuery.isEmpty ? String(localized: "Folders") : String(localized: "Matching Folders")) {
                             ForEach(folders) { folder in
                                 FolderLibraryRow(
                                     folder: folder,
@@ -410,7 +410,7 @@ public struct MainWindowView: View {
                         .padding(4)
 
                     Label(
-                        vm.libraryScope == .folders ? String(localized: "松开导入 PDF 到当前文件夹") : String(localized: "松开导入 PDF 到电子纸"),
+                        vm.libraryScope == .folders ? String(localized: "Drop to Import PDF into Current Folder") : String(localized: "Drop to Import PDF to Digital Paper"),
                         systemImage: "arrow.down.doc.fill"
                     )
                     .font(.callout.weight(.semibold))
@@ -439,7 +439,7 @@ public struct MainWindowView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-                .help("返回上一级文件夹")
+                .help("Back to Parent Folder")
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -468,13 +468,13 @@ public struct MainWindowView: View {
                 newFolderNameInput = ""
                 showNewFolderAlert = true
             } label: {
-                Label("新建文件夹", systemImage: "folder.badge.plus")
+                Label("New Folder", systemImage: "folder.badge.plus")
                     .font(.caption2)
             }
             .buttonStyle(.bordered)
             .controlSize(.mini)
             .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-            .help("在当前位置新建分类文件夹 (⇧⌘N)")
+            .help("Create new folder here (⇧⌘N)")
         }
     }
 
@@ -495,7 +495,7 @@ public struct MainWindowView: View {
             Button {
                 Task { await vm.refreshDocumentList() }
             } label: {
-                Label("刷新书库列表", systemImage: "arrow.clockwise")
+                Label("Refresh Library", systemImage: "arrow.clockwise")
             }
         } label: {
             Text("\(vm.librarySortOrder.label) ▾")
@@ -504,75 +504,75 @@ public struct MainWindowView: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .help("切换文档排序规则或刷新列表")
+        .help("Change sort order or refresh library")
     }
 
     private func sectionHeaderTitle(foldersEmpty: Bool, docCount: Int) -> String {
         if !vm.searchQuery.isEmpty {
-            return String(localized: "匹配的文档 (\(docCount))")
+            return String(localized: "Matching Documents (\(docCount))")
         }
         if vm.libraryScope == .folders {
-            return String(localized: "当前文件夹文档 (\(docCount))")
+            return String(localized: "Folder Documents (\(docCount))")
         }
-        return String(localized: "全部文档 (\(docCount))")
+        return String(localized: "All Documents (\(docCount))")
     }
 
     @ViewBuilder
     private func documentContextMenu(for doc: DPTEntry) -> some View {
-        Button("在电子纸打开（继续第 \(doc.currentPageInt) 页）") {
+        Button("Open on Digital Paper (Resume Page \(doc.currentPageInt))") {
             Task { await vm.openEntryOnDevice(doc, atLastPage: true) }
         }
         if doc.currentPageInt > 1 {
-            Button("从第 1 页重新打开") {
+            Button("Open from Page 1") {
                 Task { await vm.openEntryOnDevice(doc, atLastPage: false) }
             }
         }
         Divider()
-        Button("重命名文档...") {
+        Button("Rename Document...") {
             renameInput = (doc.entryName as NSString).deletingPathExtension
             entryPendingRename = doc
         }
-        Menu("移动到文件夹") {
+        Menu("Move to Folder") {
             ForEach(vm.validMoveTargets(for: doc), id: \.id) { target in
                 Button(target.title) {
                     Task { await vm.moveEntry(doc, toParentFolderId: target.id) }
                 }
             }
             Divider()
-            Button("新建文件夹...") {
+            Button("New Folder...") {
                 newFolderParentId = doc.parentFolderId ?? "root"
                 newFolderNameInput = ""
                 showNewFolderAlert = true
             }
         }
         Divider()
-        Button("导出 PDF 到 Mac（含手写批注）...") {
+        Button("Export PDF to Mac (with Annotations)...") {
             vm.exportDocumentToMac(doc)
         }
         Divider()
-        Button("从电子纸删除...", role: .destructive) {
+        Button("Delete from Digital Paper...", role: .destructive) {
             entryPendingDeletion = doc
         }
     }
 
     @ViewBuilder
     private func folderContextMenu(for folder: DPTEntry) -> some View {
-        Button("打开文件夹") {
+        Button("Open Folder") {
             vm.enterFolder(folder.entryId)
         }
-        Button("在此文件夹内新建子文件夹...") {
+        Button("New Subfolder Here...") {
             newFolderParentId = folder.entryId
             newFolderNameInput = ""
             showNewFolderAlert = true
         }
         Divider()
-        Button("重命名文件夹...") {
+        Button("Rename Folder...") {
             renameInput = folder.entryName
             entryPendingRename = folder
         }
         let targets = vm.validMoveTargets(for: folder)
         if !targets.isEmpty {
-            Menu("移动文件夹到") {
+            Menu("Move Folder to") {
                 ForEach(targets, id: \.id) { target in
                     Button(target.title) {
                         Task { await vm.moveEntry(folder, toParentFolderId: target.id) }
@@ -581,7 +581,7 @@ public struct MainWindowView: View {
             }
         }
         Divider()
-        Button("删除文件夹...", role: .destructive) {
+        Button("Delete Folder...", role: .destructive) {
             entryPendingDeletion = folder
         }
     }
@@ -591,7 +591,7 @@ public struct MainWindowView: View {
     private var tocInspectorContent: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Label("章节目录", systemImage: "list.bullet.indent")
+                Label("Table of Contents", systemImage: "list.bullet.indent")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button {
@@ -603,7 +603,7 @@ public struct MainWindowView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!vm.isConnected || vm.isLoadingTOC || vm.activeDocumentId == nil)
-                .help("重新解析本书章节目录")
+                .help("Reload Table of Contents")
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
@@ -613,7 +613,7 @@ public struct MainWindowView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                TextField("筛选章节...", text: $vm.tocSearchQuery)
+                TextField("Filter chapters...", text: $vm.tocSearchQuery)
                     .textFieldStyle(.plain)
                     .font(.callout)
                 if !vm.tocSearchQuery.isEmpty {
@@ -641,7 +641,7 @@ public struct MainWindowView: View {
                     Image(systemName: "list.bullet.indent")
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(.tertiary)
-                    Text("请先在左侧书库打开一本书")
+                    Text("Select a book from the Library first")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -651,7 +651,7 @@ public struct MainWindowView: View {
                 VStack(spacing: 12) {
                     Spacer()
                     ProgressView()
-                    Text("正在读取并解析本书 PDF 章节目录...")
+                    Text("Reading and parsing PDF Table of Contents...")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -670,7 +670,7 @@ public struct MainWindowView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
-                    Button("重试") {
+                    Button("Retry") {
                         Task { await vm.loadTOCForActiveDocumentIfNeeded(forceReload: true) }
                     }
                     .controlSize(.small)
@@ -683,7 +683,7 @@ public struct MainWindowView: View {
                     Image(systemName: "doc.questionmark")
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(.tertiary)
-                    Text(vm.tocItems.isEmpty ? String(localized: "此 PDF 未识别到章节目录") : String(localized: "没有匹配的章节"))
+                    Text(vm.tocItems.isEmpty ? String(localized: "No Table of Contents in This PDF") : String(localized: "No Matching Chapters"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -713,33 +713,33 @@ public struct MainWindowView: View {
                 .foregroundStyle(.tertiary)
             Text(
                 !vm.isConnected
-                    ? String(localized: "尚未连接到索尼电子纸")
-                    : (vm.libraryScope == .folders && vm.searchQuery.isEmpty ? String(localized: "此文件夹为空") : String(localized: "没有匹配的条目"))
+                    ? String(localized: "Not Connected to Sony Digital Paper")
+                    : (vm.libraryScope == .folders && vm.searchQuery.isEmpty ? String(localized: "Folder Is Empty") : String(localized: "No Matching Items"))
             )
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
 
             if !vm.isConnected {
                 HStack(spacing: 8) {
-                    Button("重新连接") {
+                    Button("Reconnect Device") {
                         Task { await vm.connectAutomatically() }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
 
                     SettingsLink {
-                        Text("设置与配对...")
+                        Text("Settings & Pairing...")
                     }
                     .controlSize(.small)
                 }
             } else if vm.libraryScope == .folders && vm.currentFolderId != "root" {
-                Button("返回上一级文件夹") {
+                Button("Back to Parent Folder") {
                     vm.navigateUpFolder()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             } else {
-                Text("点击左上方「+ 导入 PDF」或直接将 PDF 拖入书库")
+                Text("Click “+ Import PDF” above or drag PDF files here")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
@@ -762,7 +762,7 @@ public struct MainWindowView: View {
                     .lineLimit(1)
 
                 if let st = vm.storage, let avail = st.availableBytes, let cap = st.capacityBytes {
-                    Text("可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))")
+                    Text("\(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) free of \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -772,7 +772,7 @@ public struct MainWindowView: View {
             Spacer(minLength: 4)
 
             if !vm.isConnected {
-                Button("重连") {
+                Button("Reconnect") {
                     Task { await vm.connectAutomatically() }
                 }
                 .buttonStyle(.bordered)
@@ -784,7 +784,7 @@ public struct MainWindowView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("打开设备与偏好设置 (⌘,)")
+                .help("Open Device & App Settings (⌘,)")
             }
         }
         .padding(.horizontal, 12)
@@ -821,16 +821,16 @@ public struct MainWindowView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: vm.readingDirection == .leftToRight ? "arrow.right.square" : "arrow.left.square.fill")
-                        Text(vm.readingDirection == .leftToRight ? String(localized: "常规翻页") : String(localized: "日漫翻页"))
+                        Text(vm.readingDirection == .leftToRight ? String(localized: "Standard") : String(localized: "Manga RTL"))
                             .font(.caption)
                     }
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .help("点击切换翻页方向：常规（点右下一页） / 日漫古籍（点左下一页）")
+                .help("Click to switch page-turn direction: Standard (Right = Next) / Manga RTL (Left = Next)")
 
                 if vm.pageStep > 1 {
-                    Text("每次 \(vm.pageStep) 页")
+                    Text("\(vm.pageStep) pages/step")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
@@ -848,7 +848,7 @@ public struct MainWindowView: View {
                     }
                     .buttonStyle(.borderless)
                     .disabled(!vm.isConnected || vm.currentPage <= 1)
-                    .help("第一页 (Home)")
+                    .help("First Page (Home)")
 
                     Button("-10") {
                         vm.stepPage(by: -10)
@@ -856,18 +856,18 @@ public struct MainWindowView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(!vm.isConnected || vm.currentPage <= 1)
-                    .help("向前翻 10 页 (⇧⌘[)")
+                    .help("Back 10 Pages (⇧⌘[)")
 
                     Button {
                         vm.previousPage()
                     } label: {
-                        Label("上一页", systemImage: "chevron.left")
+                        Label("Previous", systemImage: "chevron.left")
                             .padding(.horizontal, 8)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.regular)
                     .disabled(!vm.isConnected)
-                    .help("上一页 (← / Shift+Space / 画面右键)")
+                    .help("Previous Page (← / Shift+Space / Right-Click)")
 
                     HStack(spacing: 4) {
                         TextField("", text: $jumpPageInput)
@@ -899,7 +899,7 @@ public struct MainWindowView: View {
                                 isPageInputFocused = false
                                 NSApp.keyWindow?.makeFirstResponder(nil)
                             }
-                            .help("输入页码按回车直接跳转 (⌘G)")
+                            .help("Enter page number and press Return (⌘G)")
 
                         Text("/ \(vm.totalPages)")
                             .font(.callout.weight(.medium))
@@ -912,7 +912,7 @@ public struct MainWindowView: View {
                         vm.nextPage()
                     } label: {
                         HStack(spacing: 4) {
-                            Text("下一页")
+                            Text("Next")
                             Image(systemName: "chevron.right")
                         }
                         .padding(.horizontal, 10)
@@ -920,7 +920,7 @@ public struct MainWindowView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.regular)
                     .disabled(!vm.isConnected)
-                    .help("下一页 (→ / Space / 点击右侧画面)")
+                    .help("Next Page (→ / Space / Click Right Side)")
 
                     Button("+10") {
                         vm.stepPage(by: 10)
@@ -928,7 +928,7 @@ public struct MainWindowView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(!vm.isConnected || vm.currentPage >= vm.totalPages)
-                    .help("向后翻 10 页 (⇧⌘])")
+                    .help("Forward 10 Pages (⇧⌘])")
 
                     Button {
                         vm.lastPage()
@@ -937,7 +937,7 @@ public struct MainWindowView: View {
                     }
                     .buttonStyle(.borderless)
                     .disabled(!vm.isConnected || vm.currentPage >= vm.totalPages)
-                    .help("最后一页 (End)")
+                    .help("Last Page (End)")
                 }
 
                 Spacer()
@@ -947,7 +947,7 @@ public struct MainWindowView: View {
                         Image(systemName: "computermouse.fill")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .help("已开启滚轮翻页")
+                            .help("Scroll wheel page-turn enabled")
                     }
                     Text(vm.activeDocumentId != nil ? "\(Int((Double(vm.currentPage) / Double(max(1, vm.totalPages))) * 100))%" : "--")
                         .font(.caption.monospacedDigit())
@@ -980,13 +980,13 @@ public struct MainWindowView: View {
             }
             return str
         case .connecting:
-            return String(localized: "正在连接...")
+            return String(localized: "Connecting...")
         case .needsPairing:
-            return String(localized: "待配对 (\(vm.deviceModelName))")
+            return String(localized: "Unpaired (\(vm.deviceModelName))")
         case .disconnected:
-            return String(localized: "未连接")
+            return String(localized: "Disconnected")
         case .failed:
-            return String(localized: "未检测到连接")
+            return String(localized: "No Device Detected")
         }
     }
 
@@ -1034,7 +1034,7 @@ private struct FolderLibraryRow: View {
                 Text(folder.entryName)
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
-                Text("\(itemCount) 项 · \(folder.entryPath)")
+                Text("\(itemCount) items · \(folder.entryPath)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -1043,7 +1043,7 @@ private struct FolderLibraryRow: View {
             Spacer(minLength: 4)
 
             if isHovered {
-                Button("进入") {
+                Button("Enter") {
                     onEnter()
                 }
                 .buttonStyle(.bordered)
@@ -1103,7 +1103,7 @@ private struct BookLibraryRow: View {
                         .help(doc.entryPath)
 
                     if isCurrentOnDevice {
-                        Text("阅读中")
+                        Text("Reading")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(Color.accentColor)
                             .padding(.horizontal, 5)
@@ -1118,7 +1118,7 @@ private struct BookLibraryRow: View {
                         .frame(width: 40)
                         .controlSize(.mini)
 
-                    Text("\(doc.currentPageInt)/\(doc.totalPageInt)页")
+                    Text("\(doc.currentPageInt)/\(doc.totalPageInt) p.")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
 
@@ -1138,12 +1138,12 @@ private struct BookLibraryRow: View {
             Spacer(minLength: 4)
 
             if isHovered && !isCurrentOnDevice {
-                Button("打开") {
+                Button("Open") {
                     onOpenAtLastPage()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-                .help("在电子纸上打开此书（双击条目或右键菜单同样可操作）")
+                .help("Open on Digital Paper (or double-click / right-click row)")
             }
         }
         .padding(.vertical, 3)

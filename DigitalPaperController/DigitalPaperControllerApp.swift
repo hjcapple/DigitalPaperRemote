@@ -105,13 +105,13 @@ struct DigitalPaperControllerApp: App {
             SidebarCommands()
 
             CommandGroup(after: .newItem) {
-                Button("导入 PDF 到电子纸并打开...") {
+                Button("Import PDF to Digital Paper & Open...") {
                     viewModel.promptAndUploadPDF()
                 }
                 .keyboardShortcut("o", modifiers: [.command])
                 .disabled(!viewModel.isConnected)
 
-                Button("新建分类文件夹...") {
+                Button("New Category Folder...") {
                     viewModel.requestNewFolderPrompt()
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
@@ -119,13 +119,13 @@ struct DigitalPaperControllerApp: App {
 
                 Divider()
 
-                Button("导出当前阅读文档到 Mac...") {
+                Button("Export Current Document to Mac...") {
                     viewModel.exportActiveDocumentToMac()
                 }
                 .keyboardShortcut("e", modifiers: [.command])
                 .disabled(!viewModel.isConnected || viewModel.activeDocumentId == nil)
 
-                Button("保存高清 PNG 截图...") {
+                Button("Save HD PNG Screenshot...") {
                     viewModel.saveHighResScreenshotPNG()
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
@@ -133,42 +133,42 @@ struct DigitalPaperControllerApp: App {
             }
 
             CommandGroup(after: .sidebar) {
-                Button(viewModel.showTOCInspector ? String(localized: "隐藏本书章节目录") : String(localized: "显示本书章节目录")) {
+                Button(viewModel.showTOCInspector ? String(localized: "Hide Table of Contents") : String(localized: "Show Table of Contents")) {
                     viewModel.showTOCInspector.toggle()
                 }
                 .keyboardShortcut("t", modifiers: [.command])
 
-                Button("刷新电子纸画面") {
+                Button("Refresh Screen") {
                     Task { await viewModel.refreshScreenImage() }
                 }
                 .keyboardShortcut("r", modifiers: [.command])
                 .disabled(!viewModel.isConnected)
 
-                Button("打开/关闭迷你置顶悬浮窗") {
+                Button("Toggle Floating Mini Remote") {
                     toggleMiniRemote()
                 }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
             }
 
-            CommandMenu("翻页") {
-                Button("下一页") { viewModel.nextPage() }
+            CommandMenu("Navigate") {
+                Button("Next") { viewModel.nextPage() }
                     .keyboardShortcut("]", modifiers: [.command])
-                Button("上一页") { viewModel.previousPage() }
+                Button("Previous") { viewModel.previousPage() }
                     .keyboardShortcut("[", modifiers: [.command])
                 Divider()
-                Button("向后翻 10 页") { viewModel.stepPage(by: 10) }
+                Button("Forward 10 Pages") { viewModel.stepPage(by: 10) }
                     .keyboardShortcut("]", modifiers: [.command, .shift])
-                Button("向前翻 10 页") { viewModel.stepPage(by: -10) }
+                Button("Back 10 Pages") { viewModel.stepPage(by: -10) }
                     .keyboardShortcut("[", modifiers: [.command, .shift])
-                Button("第一页") { viewModel.firstPage() }
-                Button("最后一页") { viewModel.lastPage() }
+                Button("First Page") { viewModel.firstPage() }
+                Button("Last Page") { viewModel.lastPage() }
                 Divider()
-                Button("跳转到页码...") {
+                Button("Go to Page...") {
                     viewModel.requestFocusPageJump()
                 }
                 .keyboardShortcut("g", modifiers: [.command])
                 Divider()
-                Button("切换常规 / 日漫翻页方向") {
+                Button("Toggle Standard / Manga Page Direction") {
                     viewModel.readingDirection = (viewModel.readingDirection == .leftToRight) ? .rightToLeft : .leftToRight
                 }
             }
