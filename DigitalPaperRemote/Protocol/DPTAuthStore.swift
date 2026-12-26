@@ -68,13 +68,18 @@ public enum DPTAuthStore {
             ?? FileManager.default.temporaryDirectory
     }
 
-    /// Primary standalone credential store owned exclusively by DigitalPaperController (works on both macOS and iOS).
+    /// Primary standalone credential store owned exclusively by DigitalPaperRemote (works on both macOS and iOS).
     public static var standaloneStoreRoot: URL {
-        applicationSupportBase.appendingPathComponent("DigitalPaperController", isDirectory: true)
+        applicationSupportBase.appendingPathComponent("DigitalPaperRemote", isDirectory: true)
     }
 
     public static var standaloneDevicesDirectory: URL {
         standaloneStoreRoot.appendingPathComponent("devices", isDirectory: true)
+    }
+
+    /// Legacy store root from earlier DigitalPaperController builds (read-only fallback for seamless upgrades).
+    private static var legacyStandaloneStoreRoot: URL {
+        applicationSupportBase.appendingPathComponent("DigitalPaperController", isDirectory: true)
     }
 
     #if os(macOS)
@@ -85,7 +90,7 @@ public enum DPTAuthStore {
     }
     #endif
 
-    /// Saves paired credentials into DigitalPaperController's own independent Application Support store.
+    /// Saves paired credentials into DigitalPaperRemote's own independent Application Support store.
     @discardableResult
     public static func saveToStandaloneStore(
         clientId: String,
@@ -134,7 +139,7 @@ public enum DPTAuthStore {
         )
     }
 
-    /// Discovers all available credentials, prioritizing DigitalPaperController's own standalone store first.
+    /// Discovers all available credentials, prioritizing DigitalPaperRemote's own standalone store first.
     public static func discoverAllCredentials(customDirectory: String? = nil) -> [DPTCredentials] {
         var results: [DPTCredentials] = []
         let fm = FileManager.default
@@ -146,18 +151,21 @@ public enum DPTAuthStore {
             }
         }
 
-        let lastDevice = (try? String(contentsOf: standaloneStoreRoot.appendingPathComponent("lastdevice.dat"), encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        for storeRoot in [standaloneStoreRoot, legacyStandaloneStoreRoot] {
+            let devicesDir = storeRoot.appendingPathComponent("devices", isDirectory: true)
+            let lastDevice = (try? String(contentsOf: storeRoot.appendingPathComponent("lastdevice.dat"), encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if let ownItems = try? fm.contentsOfDirectory(at: standaloneDevicesDirectory, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
-            let sortedOwn = ownItems.sorted { a, b in
-                if a.lastPathComponent == lastDevice { return true }
-                if b.lastPathComponent == lastDevice { return false }
-                return a.lastPathComponent < b.lastPathComponent
-            }
-            for dir in sortedOwn {
-                if let cred = loadFromDirectory(dir, isStandalone: true) {
-                    results.append(cred)
+            if let ownItems = try? fm.contentsOfDirectory(at: devicesDir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
+                let sortedOwn = ownItems.sorted { a, b in
+                    if a.lastPathComponent == lastDevice { return true }
+                    if b.lastPathComponent == lastDevice { return false }
+                    return a.lastPathComponent < b.lastPathComponent
+                }
+                for dir in sortedOwn {
+                    if let cred = loadFromDirectory(dir, isStandalone: true) {
+                        results.append(cred)
+                    }
                 }
             }
         }

@@ -6,7 +6,7 @@ public enum DPTPDFTocExtractor {
     public static var pdfCacheDirectory: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        let dir = base.appendingPathComponent("DigitalPaperController/pdfs", isDirectory: true)
+        let dir = base.appendingPathComponent("DigitalPaperRemote/pdfs", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

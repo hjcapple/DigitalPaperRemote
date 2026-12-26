@@ -13,13 +13,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "电子纸遥控"
+            "value" : "Paper Remote"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電子紙遙控"
+            "value" : "Paper Remote"
           }
         }
       }
@@ -36,13 +36,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "电子纸遥控"
+            "value" : "Paper Remote"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電子紙遙控"
+            "value" : "Paper Remote"
           }
         }
       }

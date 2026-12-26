@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A10000060000000000000001"
-               BuildableName = "DigitalPaperController.app"
-               BlueprintName = "DigitalPaperController"
-               ReferencedContainer = "container:DigitalPaperController.xcodeproj">
+               BuildableName = "DigitalPaperRemote.app"
+               BlueprintName = "DigitalPaperRemote"
+               ReferencedContainer = "container:DigitalPaperRemote.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -45,9 +45,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000060000000000000001"
-            BuildableName = "DigitalPaperController.app"
-            BlueprintName = "DigitalPaperController"
-            ReferencedContainer = "container:DigitalPaperController.xcodeproj">
+            BuildableName = "DigitalPaperRemote.app"
+            BlueprintName = "DigitalPaperRemote"
+            ReferencedContainer = "container:DigitalPaperRemote.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -62,9 +62,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000060000000000000001"
-            BuildableName = "DigitalPaperController.app"
-            BlueprintName = "DigitalPaperController"
-            ReferencedContainer = "container:DigitalPaperController.xcodeproj">
+            BuildableName = "DigitalPaperRemote.app"
+            BlueprintName = "DigitalPaperRemote"
+            ReferencedContainer = "container:DigitalPaperRemote.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

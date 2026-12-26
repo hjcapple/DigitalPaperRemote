@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 #endif
 
 @main
-struct DigitalPaperControllerApp: App {
+struct DigitalPaperRemoteApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var miniController: MiniRemoteWindowController?
