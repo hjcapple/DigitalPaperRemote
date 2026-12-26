@@ -13,6 +13,15 @@ xcuserdata/
 # Packaged macOS application bundle
 *.app/
 
+# Pairing keys & device credentials (never commit)
+*.dptkey
+privatekey.dat
+publickey.dat
+deviceid.dat
+workspace.dat
+lastdevice.dat
+*.pem
+
 # macOS system metadata
 .DS_Store
 ._*
