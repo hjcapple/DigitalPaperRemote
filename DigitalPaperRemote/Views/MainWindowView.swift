@@ -954,7 +954,7 @@ public struct MainWindowView: View {
                             .foregroundStyle(.secondary)
                             .help("Scroll wheel page-turn enabled")
                     }
-                    Text(vm.activeDocumentId != nil ? "\(Int((Double(vm.currentPage) / Double(max(1, vm.totalPages))) * 100))%" : "--")
+                    Text(vm.activeDocumentId != nil ? Int((Double(vm.currentPage) / Double(max(1, vm.totalPages))) * 100).formatted(.percent) : "--")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .frame(minWidth: 34, alignment: .trailing)

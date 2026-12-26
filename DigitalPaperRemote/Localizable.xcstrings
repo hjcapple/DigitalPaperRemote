@@ -375,28 +375,6 @@
         }
       }
     },
-    "%lld%%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld%%"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld%%"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld%%"
-          }
-        }
-      }
-    },
     "%lld/%lld": {
       "localizations": {
         "en": {
@@ -1013,24 +991,24 @@
         }
       }
     },
-    "Battery %lld%%%@": {
+    "Battery %@%@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Battery %lld%%%@"
+            "value": "Battery %1$@%2$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电量 %lld%%%@"
+            "value": "电量 %1$@%2$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "電量 %lld%%%@"
+            "value": "電量 %1$@%2$@"
           }
         }
       }

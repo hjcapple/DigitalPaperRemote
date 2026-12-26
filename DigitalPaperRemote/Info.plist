@@ -46,10 +46,10 @@
 	<array>
 		<string>_digitalpaper._tcp</string>
 	</array>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Local network access is required to discover and control your Sony Digital Paper over Wi-Fi.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Local network access is required to discover and control your Sony Digital Paper over Wi-Fi.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

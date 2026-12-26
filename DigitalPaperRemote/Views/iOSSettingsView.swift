@@ -257,8 +257,9 @@ public struct iOSSettingsView: View {
         guard vm.isConnected else { return vm.statusBanner }
         var items: [String] = []
         if let bat = vm.battery, let lvl = bat.levelInt {
+            let pct = lvl.formatted(.percent)
             let bolt = bat.isCharging ? "⚡" : ""
-            items.append(String(localized: "Battery \(lvl)%\(bolt)"))
+            items.append(String(localized: "Battery \(pct)\(bolt)"))
         }
         if let st = vm.storage, let avail = st.availableBytes {
             items.append(String(localized: "\(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) free"))

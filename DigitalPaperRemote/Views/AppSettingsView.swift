@@ -599,8 +599,9 @@ public struct AppSettingsView: View {
             parts.append(String(localized: "FW \(vm.firmwareVersion)"))
         }
         if let bat = vm.battery, let lvl = bat.levelInt {
+            let pct = lvl.formatted(.percent)
             let chg = bat.isCharging ? String(localized: " Charging") : ""
-            parts.append(String(localized: "Battery \(lvl)%\(chg)"))
+            parts.append(String(localized: "Battery \(pct)\(chg)"))
         }
         if let st = vm.storage, let avail = st.availableBytes, let cap = st.capacityBytes {
             parts.append(String(localized: "\(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) free of \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))"))
