@@ -90,6 +90,7 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var searchQuery: String = ""
     @Published public var selectedSidebarEntryId: String?
     @Published public var focusPageJumpTrigger: Int = 0
+    @Published public var newFolderPromptTrigger: Int = 0
     @Published public var showTOCInspector: Bool = false {
         didSet {
             UserDefaults.standard.set(showTOCInspector, forKey: "dpt.showTOCInspector")
@@ -1345,6 +1346,10 @@ public final class ControllerViewModel: ObservableObject {
 
     public func requestFocusPageJump() {
         focusPageJumpTrigger &+= 1
+    }
+
+    public func requestNewFolderPrompt() {
+        newFolderPromptTrigger &+= 1
     }
 
     #if os(macOS)

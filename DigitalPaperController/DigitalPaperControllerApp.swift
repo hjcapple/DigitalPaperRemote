@@ -89,6 +89,16 @@ struct DigitalPaperControllerApp: App {
                 appDelegate.viewModel = viewModel
                 viewModel.start()
             }
+            .onOpenURL { url in
+                let ext = url.pathExtension.lowercased()
+                if ext == "pdf" {
+                    Task {
+                        await viewModel.importSecurityScopedPDFs(urls: [url])
+                    }
+                } else {
+                    viewModel.importBackupFromSecurityScopedURL(url)
+                }
+            }
         }
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
@@ -101,6 +111,14 @@ struct DigitalPaperControllerApp: App {
                 .keyboardShortcut("o", modifiers: [.command])
                 .disabled(!viewModel.isConnected)
 
+                Button("新建分类文件夹...") {
+                    viewModel.requestNewFolderPrompt()
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(!viewModel.isConnected)
+
+                Divider()
+
                 Button("导出当前阅读文档到 Mac...") {
                     viewModel.exportActiveDocumentToMac()
                 }
@@ -112,6 +130,24 @@ struct DigitalPaperControllerApp: App {
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(!viewModel.isConnected)
+            }
+
+            CommandGroup(after: .sidebar) {
+                Button(viewModel.showTOCInspector ? "隐藏本书章节目录" : "显示本书章节目录") {
+                    viewModel.showTOCInspector.toggle()
+                }
+                .keyboardShortcut("t", modifiers: [.command])
+
+                Button("刷新电子纸画面") {
+                    Task { await viewModel.refreshScreenImage() }
+                }
+                .keyboardShortcut("r", modifiers: [.command])
+                .disabled(!viewModel.isConnected)
+
+                Button("打开/关闭迷你置顶悬浮窗") {
+                    toggleMiniRemote()
+                }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
             }
 
             CommandMenu("翻页") {
@@ -131,62 +167,9 @@ struct DigitalPaperControllerApp: App {
                     viewModel.requestFocusPageJump()
                 }
                 .keyboardShortcut("g", modifiers: [.command])
-                Button(viewModel.showTOCInspector ? "隐藏本书章节目录" : "显示本书章节目录") {
-                    viewModel.showTOCInspector.toggle()
-                }
-                .keyboardShortcut("t", modifiers: [.command])
                 Divider()
                 Button("切换常规 / 日漫翻页方向") {
                     viewModel.readingDirection = (viewModel.readingDirection == .leftToRight) ? .rightToLeft : .leftToRight
-                }
-            }
-
-            CommandMenu("设备") {
-                Button("刷新电子纸画面") {
-                    Task { await viewModel.refreshScreenImage() }
-                }
-                .keyboardShortcut("r", modifiers: [.command])
-                .disabled(!viewModel.isConnected)
-
-                Button("打开/关闭迷你置顶悬浮窗") {
-                    toggleMiniRemote()
-                }
-                .keyboardShortcut("m", modifiers: [.command, .shift])
-
-                Divider()
-
-                Button("配对新设备 / 重新配对...") {
-                    Task { await viewModel.openPairingWizard() }
-                }
-                .keyboardShortcut("p", modifiers: [.command, .shift])
-
-                Button("电子纸 Wi-Fi 无线网络配置...") {
-                    viewModel.showWifiSheet = true
-                }
-                .disabled(!viewModel.isConnected)
-
-                Menu("远程电源控制") {
-                    Button("立即休眠电子纸...") {
-                        viewModel.pendingPowerAction = .sleep
-                    }
-                    Button("重启电子纸...") {
-                        viewModel.pendingPowerAction = .reboot
-                    }
-                    Divider()
-                    Button("彻底关闭电子纸电源...", role: .destructive) {
-                        viewModel.pendingPowerAction = .shutdown
-                    }
-                }
-                .disabled(!viewModel.isConnected)
-
-                Divider()
-
-                Button("导出配对密钥备份 (.dptkey)...") {
-                    viewModel.exportKeyBackup()
-                }
-
-                Button("导入配对密钥备份...") {
-                    viewModel.importKeyBackup()
                 }
             }
         }

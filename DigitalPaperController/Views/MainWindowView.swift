@@ -31,10 +31,10 @@ private struct SidebarResizeUnlocker: NSViewRepresentable {
             if let splitVC = vc as? NSSplitViewController, splitVC.splitViewItems.count >= 2 {
                 let sidebar = splitVC.splitViewItems[0]
                 let detail = splitVC.splitViewItems[1]
-                sidebar.minimumThickness = 220
+                sidebar.minimumThickness = 230
                 sidebar.maximumThickness = 1800
                 sidebar.automaticMaximumThickness = 1800
-                detail.minimumThickness = 340
+                detail.minimumThickness = 360
                 if splitVC.splitViewItems.count >= 3 {
                     let inspector = splitVC.splitViewItems[2]
                     inspector.minimumThickness = 210
@@ -72,7 +72,7 @@ public struct MainWindowView: View {
     public var body: some View {
         NavigationSplitView {
             sidebarContainer
-                .navigationSplitViewColumnWidth(min: 220, ideal: 330, max: 1800)
+                .navigationSplitViewColumnWidth(min: 230, ideal: 330, max: 1800)
                 .background(SidebarResizeUnlocker().frame(width: 0, height: 0))
         } detail: {
             VStack(spacing: 0) {
@@ -100,11 +100,25 @@ public struct MainWindowView: View {
             jumpPageInput = ""
             isPageInputFocused = true
         }
-        .sheet(isPresented: $vm.showPairingSheet) {
-            PairingSheetView(vm: vm)
+        .onChange(of: vm.newFolderPromptTrigger) { _, _ in
+            guard vm.isConnected else { return }
+            newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
+            newFolderNameInput = ""
+            showNewFolderAlert = true
         }
-        .sheet(isPresented: $vm.showWifiSheet) {
-            WifiSetupSheetView(vm: vm)
+        // First-run unpaired auto-sheet on MainWindow
+        .sheet(isPresented: Binding(
+            get: {
+                if case .needsPairing = vm.connectionState {
+                    return vm.showPairingSheet
+                }
+                return false
+            },
+            set: { newVal in
+                if !newVal { vm.showPairingSheet = false }
+            }
+        )) {
+            PairingSheetView(vm: vm)
         }
         // Delete Entry Confirmation
         .confirmationDialog(
@@ -127,25 +141,6 @@ public struct MainWindowView: View {
             Button("取消", role: .cancel) {
                 entryPendingDeletion = nil
             }
-        }
-        // Remote Power Action Confirmation
-        .alert(
-            vm.pendingPowerAction?.title ?? "电源控制",
-            isPresented: Binding(
-                get: { vm.pendingPowerAction != nil },
-                set: { if !$0 { vm.pendingPowerAction = nil } }
-            ),
-            presenting: vm.pendingPowerAction
-        ) { action in
-            Button(action.title, role: action == .shutdown ? .destructive : nil) {
-                Task { await vm.performPowerAction(action) }
-                vm.pendingPowerAction = nil
-            }
-            Button("取消", role: .cancel) {
-                vm.pendingPowerAction = nil
-            }
-        } message: { action in
-            Text(action.confirmationMessage)
         }
         // New Folder Prompt Alert
         .alert("新建文件夹", isPresented: $showNewFolderAlert) {
@@ -187,7 +182,7 @@ public struct MainWindowView: View {
         }
     }
 
-    // MARK: - Unified macOS Window Toolbar
+    // MARK: - Right Reading Area Toolbar (Pure Reading & View Controls + Settings)
 
     @ToolbarContentBuilder
     private var detailToolbarContent: some ToolbarContent {
@@ -208,21 +203,13 @@ public struct MainWindowView: View {
         }
 
         ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                vm.promptAndUploadPDF()
-            } label: {
-                Label("导入 PDF", systemImage: "plus.rectangle.on.folder")
-            }
-            .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-            .help("上传 Mac 上的 PDF 到电子纸并立即打开 (⌘O)")
-
             Toggle(isOn: $vm.autoMirrorScreen) {
                 Label(
                     vm.autoMirrorScreen ? "同步画面" : "纯触控板",
                     systemImage: vm.autoMirrorScreen ? "eye.fill" : "hand.tap.fill"
                 )
             }
-            .help("开启：翻页后自动同步电子纸画面到 Mac；关闭：纯触控板极速模式（不传图片，适合直接看电子纸实体屏）")
+            .help("开启：翻页后自动同步电子纸画面到 Mac；关闭：纯触控板极速模式（不传截图，适合直接看电子纸实体屏）")
 
             Button {
                 Task { await vm.refreshScreenImage() }
@@ -247,190 +234,69 @@ public struct MainWindowView: View {
             }
             .help("打开置顶迷你翻页悬浮窗，边写笔记边点鼠标翻页且不抢键盘焦点 (⇧⌘M)")
 
-            Menu {
-                Section("显示与连接维护") {
-                    Picker("自动休眠时间", selection: Binding(
-                        get: { vm.standbyTimeout },
-                        set: { newVal in
-                            Task { await vm.updateStandbyTimeout(newVal) }
-                        }
-                    )) {
-                        ForEach(DPTStandbyTimeout.allCases) { opt in
-                            Text(opt.label).tag(opt)
-                        }
-                    }
-                    .disabled(!vm.isConnected)
-
-                    Button {
-                        vm.showWifiSheet = true
-                    } label: {
-                        Label("电子纸 Wi-Fi 无线网络配置...", systemImage: "wifi")
-                    }
-                    .disabled(!vm.isConnected)
-
-                    Button {
-                        Task { await vm.syncDeviceClockAndInitFlag() }
-                    } label: {
-                        Label("同步系统时间与激活状态", systemImage: "clock.arrow.2.circlepath")
-                    }
-                    .disabled(!vm.isConnected)
-                }
-
-                Section("远程电源控制（免触屏）") {
-                    Button {
-                        vm.pendingPowerAction = .sleep
-                    } label: {
-                        Label("立即休眠电子纸...", systemImage: "moon.zzz")
-                    }
-                    .disabled(!vm.isConnected)
-
-                    Button {
-                        vm.pendingPowerAction = .reboot
-                    } label: {
-                        Label("重启电子纸...", systemImage: "arrow.triangle.2.circlepath.circle")
-                    }
-                    .disabled(!vm.isConnected)
-
-                    Button(role: .destructive) {
-                        vm.pendingPowerAction = .shutdown
-                    } label: {
-                        Label("彻底关闭电子纸电源...", systemImage: "power")
-                    }
-                    .disabled(!vm.isConnected)
-                }
-
-                Section("独立配对与密钥备份") {
-                    Button {
-                        Task { await vm.openPairingWizard() }
-                    } label: {
-                        Label("配对新设备 / 重新配对...", systemImage: "link.badge.plus")
-                    }
-
-                    Button {
-                        vm.exportKeyBackup()
-                    } label: {
-                        Label("导出配对密钥备份 (.dptkey)...", systemImage: "square.and.arrow.down")
-                    }
-
-                    Button {
-                        vm.importKeyBackup()
-                    } label: {
-                        Label("导入配对密钥备份...", systemImage: "key.fill")
-                    }
-                }
-            } label: {
-                Label("设备控制", systemImage: "slider.horizontal.3")
-            }
-            .help("远程休眠/重启/关机、自动休眠时间、Wi-Fi 与配对管理")
-
-            SettingsLink {
-                Label("设置", systemImage: "gearshape")
-            }
-            .help("打开偏好设置 (⌘,)")
-
             Toggle(isOn: $vm.showTOCInspector) {
                 Label("目录", systemImage: "list.bullet.indent")
             }
             .help("在阅读区右侧展开/收起当前书籍的章节目录 (⌘T)")
+
+            SettingsLink {
+                Label("设置", systemImage: "gearshape")
+            }
+            .help("打开偏好设置：管理阅读习惯、防休眠、Wi-Fi、配对备份与远程电源 (⌘,)")
         }
     }
 
-    // MARK: - Left Sidebar (Dedicated Book Library & Folder Management)
+    // MARK: - Left Sidebar (Dedicated Book Library Management)
 
     private var sidebarContainer: some View {
         VStack(spacing: 0) {
-            librarySidebarContent
-            Divider()
-            deviceFooterSummary
-        }
-    }
-
-    private var librarySidebarContent: some View {
-        VStack(spacing: 0) {
-            // Search + Sort + New Folder + Upload bar
-            HStack(spacing: 6) {
-                HStack(spacing: 5) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    TextField("搜索书名或文件夹...", text: $vm.searchQuery)
-                        .textFieldStyle(.plain)
-                        .font(.callout)
-                    if !vm.searchQuery.isEmpty {
-                        Button {
-                            vm.searchQuery = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
+            // 1. Segmented Scope Tab (`全部书籍` | `按文件夹`) — aligned with iPhone design
+            Picker("浏览范围", selection: $vm.libraryScope) {
+                ForEach(ControllerViewModel.LibraryScope.allCases) { sc in
+                    Text(sc.label).tag(sc)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
-
-                Menu {
-                    Picker("浏览方式", selection: $vm.libraryScope) {
-                        ForEach(ControllerViewModel.LibraryScope.allCases) { sc in
-                            Text(sc.label).tag(sc)
-                        }
-                    }
-                    Divider()
-                    Picker("排序方式", selection: $vm.librarySortOrder) {
-                        ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
-                            Text(order.label).tag(order)
-                        }
-                    }
-                    Divider()
-                    Button("刷新书库列表") {
-                        Task { await vm.refreshDocumentList() }
-                    }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down.circle")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
-                }
-                .menuStyle(.borderlessButton)
-                .frame(width: 22)
-                .help("切换「全部书籍 / 文件夹浏览」及排序方式")
-
-                Button {
-                    newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
-                    newFolderNameInput = ""
-                    showNewFolderAlert = true
-                } label: {
-                    Image(systemName: "folder.badge.plus")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-                .help("在电子纸上新建分类文件夹")
-
-                Button {
-                    vm.promptAndUploadPDF()
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.plain)
-                .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-                .help("导入 PDF 到当前文件夹并打开 (⌘O)")
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
 
-            // Scope switcher & Folder breadcrumb bar
-            folderScopeAndBreadcrumbBar
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
+            // 2. Standalone, uncluttered full-width Search Bar
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("搜索书名或文件夹...", text: $vm.searchQuery)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                if !vm.searchQuery.isEmpty {
+                    Button {
+                        vm.searchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+
+            // 3. Folder Breadcrumb Path Bar (shown only when browsing folders)
+            if vm.libraryScope == .folders {
+                folderBreadcrumbBar
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+            }
 
             Divider()
 
+            // 4. Book & Folder List
             let folders = vm.subfoldersInCurrentFolder
             let docs = vm.filteredDocuments
 
@@ -454,7 +320,7 @@ public struct MainWindowView: View {
                         }
                     }
 
-                    Section(folders.isEmpty ? "" : (vm.searchQuery.isEmpty ? "文档 (\(docs.count))" : "匹配的文档 (\(docs.count))")) {
+                    Section(sectionHeaderTitle(foldersEmpty: folders.isEmpty, docCount: docs.count)) {
                         ForEach(docs) { doc in
                             BookLibraryRow(
                                 doc: doc,
@@ -492,67 +358,121 @@ public struct MainWindowView: View {
                     }
                 }
             }
+
+            Divider()
+
+            // 5. Dedicated Sidebar Library Action Bar (`导入 PDF` + `新建文件夹` + `排序`)
+            sidebarActionBar
+
+            Divider()
+
+            // 6. Compact Device Connection Footer
+            deviceFooterSummary
         }
     }
 
-    private var folderScopeAndBreadcrumbBar: some View {
-        HStack(spacing: 6) {
-            Button {
-                vm.libraryScope = (vm.libraryScope == .allBooks) ? .folders : .allBooks
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: vm.libraryScope == .folders ? "folder.fill" : "square.grid.2x2")
-                        .font(.system(size: 11))
-                    Text(vm.libraryScope == .folders ? "文件夹视图" : "全部书籍")
-                        .font(.caption.weight(.medium))
+    private var folderBreadcrumbBar: some View {
+        HStack(spacing: 5) {
+            if vm.currentFolderId != "root" {
+                Button {
+                    vm.navigateUpFolder()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 10, weight: .bold))
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(
-                    vm.libraryScope == .folders ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.06),
-                    in: Capsule()
-                )
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("返回上一级文件夹")
             }
-            .buttonStyle(.plain)
-            .help("点击切换「平铺全部书籍」与「按文件夹层级管理」")
 
-            if vm.libraryScope == .folders {
-                if vm.currentFolderId != "root" {
-                    Button {
-                        vm.navigateUpFolder()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 10, weight: .bold))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    let crumbs = vm.currentFolderBreadcrumbs
+                    ForEach(Array(crumbs.enumerated()), id: \.element.id) { idx, crumb in
+                        if idx > 0 {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8))
+                                .foregroundStyle(.tertiary)
+                        }
+                        Button(crumb.name) {
+                            vm.enterFolder(crumb.id)
+                        }
+                        .buttonStyle(.plain)
+                        .font(.caption.weight(idx == crumbs.count - 1 ? .semibold : .regular))
+                        .foregroundStyle(idx == crumbs.count - 1 ? Color.accentColor : .secondary)
                     }
-                    .buttonStyle(.borderless)
-                    .help("返回上一级文件夹")
                 }
+            }
+            Spacer(minLength: 0)
+        }
+    }
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 3) {
-                        let crumbs = vm.currentFolderBreadcrumbs
-                        ForEach(Array(crumbs.enumerated()), id: \.element.id) { idx, crumb in
-                            if idx > 0 {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            Button(crumb.name) {
-                                vm.enterFolder(crumb.id)
-                            }
-                            .buttonStyle(.plain)
-                            .font(.caption2.weight(idx == crumbs.count - 1 ? .semibold : .regular))
-                            .foregroundStyle(idx == crumbs.count - 1 ? .primary : .secondary)
+    private var sidebarActionBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                vm.promptAndUploadPDF()
+            } label: {
+                Label("导入 PDF", systemImage: "plus")
+                    .font(.caption.weight(.medium))
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .disabled(!vm.isConnected || vm.isBusyDocumentOp)
+            .help("从 Mac 选择 PDF 导入电子纸并立即打开 (⌘O)，也可直接拖拽 PDF 到书库")
+
+            Button {
+                newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
+                newFolderNameInput = ""
+                showNewFolderAlert = true
+            } label: {
+                Label("新建文件夹", systemImage: "folder.badge.plus")
+                    .font(.caption)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(!vm.isConnected || vm.isBusyDocumentOp)
+            .help("在电子纸当前位置新建分类文件夹 (⇧⌘N)")
+
+            Spacer(minLength: 4)
+
+            Menu {
+                ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
+                    Button {
+                        vm.librarySortOrder = order
+                    } label: {
+                        if vm.librarySortOrder == order {
+                            Label(order.label, systemImage: "checkmark")
+                        } else {
+                            Text(order.label)
                         }
                     }
                 }
-            } else {
-                Spacer()
-                Text("共 \(vm.filteredDocuments.count) 本")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                Divider()
+                Button {
+                    Task { await vm.refreshDocumentList() }
+                } label: {
+                    Label("刷新书库列表", systemImage: "arrow.clockwise")
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.caption)
             }
+            .menuStyle(.borderlessButton)
+            .frame(width: 24)
+            .help("切换排序方式：\(vm.librarySortOrder.label)")
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func sectionHeaderTitle(foldersEmpty: Bool, docCount: Int) -> String {
+        if !vm.searchQuery.isEmpty {
+            return "匹配的文档 (\(docCount))"
+        }
+        if vm.libraryScope == .folders {
+            return "当前文件夹文档 (\(docCount))"
+        }
+        return "全部文档 (\(docCount))"
     }
 
     @ViewBuilder
@@ -679,7 +599,7 @@ public struct MainWindowView: View {
                     Image(systemName: "list.bullet.indent")
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(.tertiary)
-                    Text("请先在书库中打开一本书")
+                    Text("请先在左侧书库打开一本书")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -721,7 +641,7 @@ public struct MainWindowView: View {
                     Image(systemName: "doc.questionmark")
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(.tertiary)
-                    Text(vm.tocItems.isEmpty ? "此 PDF 未内嵌章节书签目录" : "没有匹配的章节")
+                    Text(vm.tocItems.isEmpty ? "此 PDF 未识别到章节目录" : "没有匹配的章节")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -759,16 +679,15 @@ public struct MainWindowView: View {
 
             if !vm.isConnected {
                 HStack(spacing: 8) {
-                    Button("配对设备...") {
-                        Task { await vm.openPairingWizard() }
+                    Button("重新连接") {
+                        Task { await vm.connectAutomatically() }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
 
-                    Button("导入密钥...") {
-                        vm.importKeyBackup()
+                    SettingsLink {
+                        Text("设置与配对...")
                     }
-                    .buttonStyle(.bordered)
                     .controlSize(.small)
                 }
             } else if vm.libraryScope == .folders && vm.currentFolderId != "root" {
@@ -778,7 +697,7 @@ public struct MainWindowView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             } else {
-                Text("将 Mac 上的 PDF 拖入窗口即可上传并自动翻开")
+                Text("点击左下方「导入 PDF」或直接将 PDF 拖入窗口")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
@@ -795,19 +714,14 @@ public struct MainWindowView: View {
                 .fill(connectionDotColor)
                 .frame(width: 8, height: 8)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(connectionTitle)
-                    .font(.caption.weight(.medium))
+                    .font(.caption2.weight(.medium))
                     .lineLimit(1)
 
                 if let st = vm.storage, let avail = st.availableBytes, let cap = st.capacityBytes {
-                    Text("剩余 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else {
-                    Text(vm.statusBanner)
-                        .font(.caption2)
+                    Text("可用 \(ByteCountFormatter.string(fromByteCount: avail, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: cap, countStyle: .file))")
+                        .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -815,31 +729,24 @@ public struct MainWindowView: View {
 
             Spacer(minLength: 4)
 
-            if case .needsPairing = vm.connectionState {
-                Button("配对") {
-                    Task { await vm.openPairingWizard() }
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.mini)
-            } else if !vm.isConnected {
+            if !vm.isConnected {
                 Button("重连") {
                     Task { await vm.connectAutomatically() }
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             } else {
-                Button {
-                    Task { await vm.connectAutomatically() }
-                } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
+                SettingsLink {
+                    Image(systemName: "gearshape")
                         .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.borderless)
-                .help("重新扫描并连接电子纸")
+                .buttonStyle(.plain)
+                .help("打开设备与偏好设置 (⌘,)")
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 7)
     }
 
     // MARK: - Bottom Page Transport Bar
