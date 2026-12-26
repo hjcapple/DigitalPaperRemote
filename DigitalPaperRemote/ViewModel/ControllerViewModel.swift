@@ -197,9 +197,20 @@ public final class ControllerViewModel: ObservableObject {
 
     // MARK: - Private Runtime State
 
-    private let client = DPTClient()
+    private struct LocalReadingBookmark: Codable, Equatable {
+        var page: Int
+        var totalPages: Int
+        var updatedAtISO: String
+        var baseDeviceReadingDate: String?
+        var baseDevicePage: Int?
+    }
+
+    private static let readingBookmarksDefaultsKey = "dpt.readingBookmarks"
+
+    private var client = DPTClient()
     private var activePairingSession: DPTPendingPairingSession?
     private var pendingPageTarget: (docId: String, page: Int)?
+    private var lastConfirmedPageBeforeDrain: (docId: String, page: Int)?
     private var isDrainingPageTurns = false
     private var isSyncingPostTurn = false
     private var pageTurnGeneration: UInt64 = 0
@@ -214,9 +225,14 @@ public final class ControllerViewModel: ObservableObject {
     private var hasStartedOnce = false
     private var pendingIncomingPDFURLs: [URL] = []
     private var isDrainingIncomingPDFs = false
+    private var readingBookmarks: [String: LocalReadingBookmark] = [:]
 
     public init() {
         let defaults = UserDefaults.standard
+        if let bmData = defaults.data(forKey: Self.readingBookmarksDefaultsKey),
+           let decoded = try? JSONDecoder().decode([String: LocalReadingBookmark].self, from: bmData) {
+            self.readingBookmarks = decoded
+        }
         if defaults.object(forKey: Self.autoMirrorDefaultsKey) == nil {
             self.autoMirrorScreen = Self.defaultAutoMirrorValue
         } else {
@@ -1055,10 +1071,28 @@ public final class ControllerViewModel: ObservableObject {
 
     public func refreshAllState(includeScreenshot: Bool = true) async {
         guard isConnected else { return }
+        let shouldQueryViewing = !isDrainingPageTurns && !isSyncingPostTurn && pendingPageTarget == nil
         async let metaTask: Void = refreshDeviceMetadata()
-        async let viewingTask: Void = syncCurrentViewingIfIdle()
-        async let docsTask: Void = refreshDocumentList()
-        _ = await (metaTask, viewingTask, docsTask)
+        async let docsTask: [DPTEntry]? = try? client.listAllEntries()
+        async let viewingTask: DPTCurrentViewingResponse? = shouldQueryViewing ? (try? client.getCurrentViewing()) : nil
+
+        let (_, fetchedDocs, fetchedViewing) = await (metaTask, docsTask, viewingTask)
+        if let fetchedViewing {
+            applyViewingResponse(fetchedViewing)
+        }
+        if let fetchedDocs {
+            applyFetchedEntries(fetchedDocs)
+        }
+        if let fetchedViewing, let panes = fetchedViewing.views {
+            for pane in panes where !isDrainingPageTurns && pendingPageTarget?.docId != pane.entryId {
+                recordReadingProgress(
+                    documentId: pane.entryId,
+                    page: pane.currentPageInt,
+                    totalPages: pane.totalPageInt,
+                    updateReadingDate: false
+                )
+            }
+        }
 
         if includeScreenshot {
             await refreshScreenImage()
@@ -1115,6 +1149,17 @@ public final class ControllerViewModel: ObservableObject {
             selectedPaneIndex = 0
         }
         applyPaneState(panes[selectedPaneIndex])
+
+        for pane in panes where !isDrainingPageTurns && pendingPageTarget?.docId != pane.entryId {
+            let existingPage = entries.first(where: { $0.entryId == pane.entryId })?.currentPageInt
+            let pageChanged = (existingPage != nil && existingPage != pane.currentPageInt)
+            recordReadingProgress(
+                documentId: pane.entryId,
+                page: pane.currentPageInt,
+                totalPages: pane.totalPageInt,
+                updateReadingDate: pageChanged
+            )
+        }
     }
 
     public func selectViewingPane(at index: Int) {
@@ -1141,8 +1186,172 @@ public final class ControllerViewModel: ObservableObject {
     public func refreshDocumentList() async {
         guard isConnected else { return }
         if let list = try? await client.listAllEntries() {
-            self.entries = list
+            applyFetchedEntries(list)
         }
+    }
+
+    private static let iso8601UTCFormatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
+    private func persistReadingBookmarks() {
+        if let data = try? JSONEncoder().encode(readingBookmarks) {
+            UserDefaults.standard.set(data, forKey: Self.readingBookmarksDefaultsKey)
+        }
+    }
+
+    private func recordReadingProgress(
+        documentId: String,
+        page: Int,
+        totalPages explicitTotal: Int? = nil,
+        updateReadingDate: Bool
+    ) {
+        guard !documentId.isEmpty else { return }
+
+        let entryIndex = entries.firstIndex(where: { $0.entryId == documentId && $0.isDocument })
+        let existingEntry = entryIndex.map { entries[$0] }
+        let resolvedTotal = max(
+            1,
+            explicitTotal
+                ?? existingEntry?.totalPageInt
+                ?? readingBookmarks[documentId]?.totalPages
+                ?? page
+        )
+        let boundedPage = min(max(1, page), resolvedTotal)
+        let nowISO = Self.iso8601UTCFormatter.string(from: Date())
+        let baseDeviceDate = readingBookmarks[documentId]?.baseDeviceReadingDate ?? existingEntry?.readingDate
+        let baseDevicePage = readingBookmarks[documentId]?.baseDevicePage ?? existingEntry?.currentPageInt
+
+        if let idx = entryIndex {
+            let cur = entries[idx]
+            let targetDate = updateReadingDate ? nowISO : cur.readingDate
+            if cur.currentPageInt != boundedPage || cur.totalPageInt != resolvedTotal || cur.readingDate != targetDate {
+                entries[idx] = cur.updatingReadingProgress(
+                    currentPage: boundedPage,
+                    totalPages: resolvedTotal,
+                    readingDate: targetDate
+                )
+            }
+        }
+
+        let prevBM = readingBookmarks[documentId]
+        let updatedISO = updateReadingDate ? nowISO : (prevBM?.updatedAtISO ?? nowISO)
+        let nextBM = LocalReadingBookmark(
+            page: boundedPage,
+            totalPages: resolvedTotal,
+            updatedAtISO: updatedISO,
+            baseDeviceReadingDate: baseDeviceDate,
+            baseDevicePage: baseDevicePage
+        )
+        if prevBM != nextBM {
+            readingBookmarks[documentId] = nextBM
+            persistReadingBookmarks()
+        }
+    }
+
+    private func applyFetchedEntries(_ rawList: [DPTEntry]) {
+        var bookmarksDirty = false
+        if !rawList.isEmpty {
+            let validDocIds = Set(rawList.filter(\.isDocument).map(\.entryId))
+            let staleKeys = readingBookmarks.keys.filter { !validDocIds.contains($0) }
+            if !staleKeys.isEmpty {
+                for k in staleKeys { readingBookmarks.removeValue(forKey: k) }
+                bookmarksDirty = true
+            }
+        }
+
+        let merged = rawList.map { entry -> DPTEntry in
+            guard entry.isDocument else { return entry }
+
+            // 1. Any document currently open on the Digital Paper screen takes live viewer page first
+            let livePage: (page: Int, total: Int)? = {
+                if (isDrainingPageTurns || pendingPageTarget?.docId == entry.entryId),
+                   entry.entryId == activeDocumentId, currentPage >= 1, totalPages >= 1 {
+                    return (currentPage, max(entry.totalPageInt, totalPages))
+                }
+                if let pane = viewingPanes.first(where: { $0.entryId == entry.entryId }) {
+                    return (pane.currentPageInt, max(entry.totalPageInt, pane.totalPageInt))
+                }
+                return nil
+            }()
+
+            if let live = livePage {
+                let mergedDate: String?
+                if let bmDate = readingBookmarks[entry.entryId]?.updatedAtISO,
+                   bmDate > (entry.readingDate ?? "") {
+                    mergedDate = bmDate
+                } else {
+                    mergedDate = entry.readingDate
+                }
+                if var bm = readingBookmarks[entry.entryId],
+                   (bm.baseDeviceReadingDate != entry.readingDate || bm.page != live.page) {
+                    bm.page = live.page
+                    bm.totalPages = live.total
+                    bm.baseDeviceReadingDate = entry.readingDate
+                    readingBookmarks[entry.entryId] = bm
+                    bookmarksDirty = true
+                }
+                return entry.updatingReadingProgress(
+                    currentPage: live.page,
+                    totalPages: live.total,
+                    readingDate: mergedDate
+                )
+            }
+
+            // 2. Reconcile against local reading bookmark (preserves progress when switching books via `open2`)
+            guard var bm = readingBookmarks[entry.entryId] else {
+                return entry
+            }
+
+            if entry.currentPageInt == bm.page {
+                if bm.baseDeviceReadingDate != entry.readingDate || bm.baseDevicePage != entry.currentPageInt {
+                    bm.baseDeviceReadingDate = entry.readingDate
+                    bm.baseDevicePage = entry.currentPageInt
+                    readingBookmarks[entry.entryId] = bm
+                    bookmarksDirty = true
+                }
+                let bestDate = max(entry.readingDate ?? "", bm.updatedAtISO)
+                return entry.updatingReadingProgress(
+                    currentPage: bm.page,
+                    totalPages: max(entry.totalPageInt, bm.totalPages),
+                    readingDate: bestDate.isEmpty ? entry.readingDate : bestDate
+                )
+            }
+
+            let deviceMovedExternally = (entry.readingDate != bm.baseDeviceReadingDate)
+                && (entry.currentPageInt != (bm.baseDevicePage ?? entry.currentPageInt))
+            if deviceMovedExternally {
+                // Document advanced to a different page on another client / directly on reader
+                readingBookmarks[entry.entryId] = LocalReadingBookmark(
+                    page: entry.currentPageInt,
+                    totalPages: entry.totalPageInt,
+                    updatedAtISO: entry.readingDate ?? bm.updatedAtISO,
+                    baseDeviceReadingDate: entry.readingDate,
+                    baseDevicePage: entry.currentPageInt
+                )
+                bookmarksDirty = true
+                return entry
+            }
+
+            if bm.baseDeviceReadingDate != entry.readingDate {
+                bm.baseDeviceReadingDate = entry.readingDate
+                readingBookmarks[entry.entryId] = bm
+                bookmarksDirty = true
+            }
+            let bestDate = max(entry.readingDate ?? "", bm.updatedAtISO)
+            return entry.updatingReadingProgress(
+                currentPage: bm.page,
+                totalPages: max(entry.totalPageInt, bm.totalPages),
+                readingDate: bestDate.isEmpty ? entry.readingDate : bestDate
+            )
+        }
+
+        if bookmarksDirty {
+            persistReadingBookmarks()
+        }
+        self.entries = merged
     }
 
     public func refreshScreenImage() async {
@@ -1255,11 +1464,17 @@ public final class ControllerViewModel: ObservableObject {
             return
         }
 
+        let previousConfirmedPage = currentPage
         let bounded = min(max(1, target), max(1, totalPages))
         currentPage = bounded
+        syncViewingPanePageInMemory(documentId: docId, page: bounded, totalPages: totalPages)
+        recordReadingProgress(documentId: docId, page: bounded, totalPages: totalPages, updateReadingDate: true)
         pageTurnGeneration &+= 1
         statusBanner = String(localized: "Turning to page \(bounded) / \(totalPages)...")
 
+        if lastConfirmedPageBeforeDrain == nil {
+            lastConfirmedPageBeforeDrain = (docId: docId, page: previousConfirmedPage)
+        }
         pendingPageTarget = (docId: docId, page: bounded)
         postTurnSyncTask?.cancel()
 
@@ -1268,10 +1483,25 @@ public final class ControllerViewModel: ObservableObject {
         }
     }
 
+    private func syncViewingPanePageInMemory(documentId: String, page: Int, totalPages: Int) {
+        guard !viewingPanes.isEmpty else { return }
+        var updated = false
+        for i in viewingPanes.indices where viewingPanes[i].entryId == documentId {
+            viewingPanes[i] = viewingPanes[i].updatingPage(page, totalPages: totalPages)
+            updated = true
+        }
+        if !updated, selectedPaneIndex < viewingPanes.count, activeDocumentId == documentId {
+            viewingPanes[selectedPaneIndex] = viewingPanes[selectedPaneIndex].updatingPage(page, totalPages: totalPages)
+        }
+    }
+
     private func drainPendingPageTurns() async {
         guard !isDrainingPageTurns else { return }
         isDrainingPageTurns = true
-        defer { isDrainingPageTurns = false }
+        defer {
+            isDrainingPageTurns = false
+            lastConfirmedPageBeforeDrain = nil
+        }
 
         var lastDeliveredTarget: (docId: String, page: Int)?
 
@@ -1281,11 +1511,20 @@ public final class ControllerViewModel: ObservableObject {
             do {
                 try await client.openDocument(documentId: target.docId, page: target.page)
                 lastDeliveredTarget = target
+                lastConfirmedPageBeforeDrain = target
                 let elapsed = Int(Date().timeIntervalSince(t0) * 1000)
                 self.lastActionLatencyMs = elapsed
                 self.statusBanner = String(localized: "Page \(target.page) / \(totalPages) · Sent (\(elapsed) ms)")
             } catch {
                 self.statusBanner = String(localized: "Page turn failed: \(error.localizedDescription)")
+                // Roll back optimistic page & bookmark if no newer turn is queued so failed turns never corrupt progress
+                if pendingPageTarget == nil,
+                   let fallback = lastDeliveredTarget ?? lastConfirmedPageBeforeDrain,
+                   fallback.docId == activeDocumentId {
+                    self.currentPage = fallback.page
+                    syncViewingPanePageInMemory(documentId: fallback.docId, page: fallback.page, totalPages: totalPages)
+                    recordReadingProgress(documentId: fallback.docId, page: fallback.page, totalPages: totalPages, updateReadingDate: false)
+                }
             }
         }
 
@@ -1420,28 +1659,54 @@ public final class ControllerViewModel: ObservableObject {
 
     public func openEntryOnDevice(_ entry: DPTEntry, atLastPage: Bool = true) async {
         guard isConnected, entry.isDocument else { return }
-        let page = min(max(1, atLastPage ? entry.currentPageInt : 1), entry.totalPageInt)
+
+        // Ensure any in-flight page turn on the previous book finishes delivering first
+        while isDrainingPageTurns {
+            try? await Task.sleep(nanoseconds: 40_000_000)
+        }
+        if let prevDocId = activeDocumentId, prevDocId != entry.entryId {
+            recordReadingProgress(documentId: prevDocId, page: currentPage, totalPages: totalPages, updateReadingDate: false)
+        }
+
+        let latestEntry = entries.first(where: { $0.entryId == entry.entryId }) ?? entry
+        let savedPage = entries.first(where: { $0.entryId == entry.entryId })?.currentPageInt
+            ?? readingBookmarks[entry.entryId]?.page
+            ?? latestEntry.currentPageInt
+        let resolvedTotal = max(1, latestEntry.totalPageInt)
+        let page = min(max(1, atLastPage ? savedPage : 1), resolvedTotal)
+
+        let prevSnapshot = (
+            docId: activeDocumentId,
+            title: activeDocumentTitle,
+            path: activeDocumentPath,
+            total: totalPages,
+            page: currentPage,
+            sidebarId: selectedSidebarEntryId,
+            panes: viewingPanes
+        )
 
         pageTurnGeneration &+= 1
         let gen = pageTurnGeneration
         postTurnSyncTask?.cancel()
 
-        activeDocumentId = entry.entryId
-        activeDocumentTitle = entry.entryName
-        activeDocumentPath = entry.entryPath
-        totalPages = entry.totalPageInt
+        activeDocumentId = latestEntry.entryId
+        activeDocumentTitle = latestEntry.entryName
+        activeDocumentPath = latestEntry.entryPath
+        totalPages = resolvedTotal
         currentPage = page
-        selectedSidebarEntryId = entry.entryId
-        statusBanner = String(localized: "Opening “\(entry.entryName)” at page \(currentPage) on Digital Paper...")
+        selectedSidebarEntryId = latestEntry.entryId
+        viewingPanes = [DPTViewingPane.makeSinglePane(for: latestEntry, page: page, totalPages: resolvedTotal)]
+        statusBanner = String(localized: "Opening “\(latestEntry.entryName)” at page \(currentPage) on Digital Paper...")
 
         let t0 = Date()
         do {
-            try await client.openDocument(documentId: entry.entryId, page: currentPage)
+            try await client.openDocument(documentId: latestEntry.entryId, page: currentPage)
+            recordReadingProgress(documentId: latestEntry.entryId, page: page, totalPages: resolvedTotal, updateReadingDate: true)
             let elapsed = Int(Date().timeIntervalSince(t0) * 1000)
             lastActionLatencyMs = elapsed
-            statusBanner = String(localized: "Opened “\(entry.entryName)” at page \(currentPage) / \(totalPages)")
+            statusBanner = String(localized: "Opened “\(latestEntry.entryName)” at page \(currentPage) / \(totalPages)")
             schedulePostTurnSync(
-                expectedDocId: entry.entryId,
+                expectedDocId: latestEntry.entryId,
                 expectedPage: currentPage,
                 generation: gen,
                 minimumRenderWindowMs: 950
@@ -1450,6 +1715,14 @@ public final class ControllerViewModel: ObservableObject {
                 await loadTOCForActiveDocumentIfNeeded()
             }
         } catch {
+            // Restore previous active book state if opening failed (e.g. device fell asleep), preserving saved bookmarks
+            activeDocumentId = prevSnapshot.docId
+            activeDocumentTitle = prevSnapshot.title
+            activeDocumentPath = prevSnapshot.path
+            totalPages = prevSnapshot.total
+            currentPage = prevSnapshot.page
+            selectedSidebarEntryId = prevSnapshot.sidebarId
+            viewingPanes = prevSnapshot.panes
             statusBanner = String(localized: "Failed to open document: \(error.localizedDescription)")
         }
     }
@@ -1683,6 +1956,9 @@ public final class ControllerViewModel: ObservableObject {
                 statusBanner = String(localized: "Deleted folder “\(entry.entryName)”")
             } else {
                 try await client.deleteDocument(documentId: entry.entryId)
+                if readingBookmarks.removeValue(forKey: entry.entryId) != nil {
+                    persistReadingBookmarks()
+                }
                 statusBanner = String(localized: "Deleted “\(entry.entryName)” from Digital Paper")
             }
             await refreshDocumentList()

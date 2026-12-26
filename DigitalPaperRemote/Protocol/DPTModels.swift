@@ -137,6 +137,36 @@ public struct DPTViewingPane: Codable, Equatable, Sendable {
         }
         return entryId
     }
+
+    public func updatingPage(_ newPage: Int, totalPages newTotal: Int? = nil) -> DPTViewingPane {
+        let resolvedTotal = max(1, newTotal ?? totalPageInt)
+        let bounded = min(max(1, newPage), resolvedTotal)
+        return DPTViewingPane(
+            entryId: entryId,
+            entryPath: entryPath,
+            title: title,
+            totalPage: String(resolvedTotal),
+            currentPage: String(bounded),
+            position: position,
+            displayMode: displayMode,
+            thumbnailCurrentPage: String(bounded)
+        )
+    }
+
+    public static func makeSinglePane(for entry: DPTEntry, page: Int, totalPages: Int) -> DPTViewingPane {
+        let resolvedTotal = max(1, totalPages)
+        let bounded = min(max(1, page), resolvedTotal)
+        return DPTViewingPane(
+            entryId: entry.entryId,
+            entryPath: entry.entryPath,
+            title: entry.title ?? entry.entryName,
+            totalPage: String(resolvedTotal),
+            currentPage: String(bounded),
+            position: nil,
+            displayMode: nil,
+            thumbnailCurrentPage: String(bounded)
+        )
+    }
 }
 
 public struct DPTDocumentListResponse: Codable, Sendable {
@@ -211,6 +241,33 @@ public struct DPTEntry: Codable, Identifiable, Equatable, Sendable {
     public var folderDisplayPath: String {
         let dir = (entryPath as NSString).deletingLastPathComponent
         return dir.isEmpty ? "Document" : dir
+    }
+
+    public func updatingReadingProgress(
+        currentPage newPage: Int,
+        totalPages newTotalPages: Int? = nil,
+        readingDate newReadingDate: String? = nil
+    ) -> DPTEntry {
+        let resolvedTotal = max(1, newTotalPages ?? totalPageInt)
+        let boundedPage = min(max(1, newPage), resolvedTotal)
+        return DPTEntry(
+            entryId: entryId,
+            entryName: entryName,
+            entryPath: entryPath,
+            entryType: entryType,
+            createdDate: createdDate,
+            modifiedDate: modifiedDate,
+            readingDate: newReadingDate ?? readingDate,
+            mimeType: mimeType,
+            fileSize: fileSize,
+            documentType: documentType,
+            author: author,
+            title: title,
+            totalPage: String(resolvedTotal),
+            currentPage: String(boundedPage),
+            parentFolderId: parentFolderId,
+            isNew: "false"
+        )
     }
 }
 

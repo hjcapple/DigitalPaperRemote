@@ -56,6 +56,7 @@ public struct MainWindowView: View {
     @State private var splitVisibility: NavigationSplitViewVisibility = .all
     @State private var isSidebarDropTargeted: Bool = false
     @State private var jumpPageInput: String = "1"
+    @State private var sliderDragPage: Double? = nil
     @FocusState private var isPageInputFocused: Bool
 
     // Folder & Rename Dialog State
@@ -803,16 +804,18 @@ public struct MainWindowView: View {
             if vm.totalPages > 1 {
                 Slider(
                     value: Binding(
-                        get: { Double(vm.currentPage) },
+                        get: { sliderDragPage ?? Double(vm.currentPage) },
                         set: { newVal in
-                            vm.currentPage = Int(newVal.rounded())
+                            sliderDragPage = newVal
                         }
                     ),
                     in: 1...Double(max(2, vm.totalPages)),
                     step: 1
                 ) { editing in
-                    if !editing {
-                        vm.jumpToPage(vm.currentPage)
+                    if !editing, let dragged = sliderDragPage {
+                        let target = Int(dragged.rounded())
+                        sliderDragPage = nil
+                        vm.jumpToPage(target)
                     }
                 }
                 .controlSize(.small)

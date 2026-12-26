@@ -10,6 +10,7 @@ public struct iOSReaderView: View {
     @State private var showJumpAlert: Bool = false
     @State private var jumpPageInput: String = ""
     @State private var shareItem: ShareableURLItem?
+    @State private var sliderDragPage: Double? = nil
 
     // Zoom & pan for inspecting mirrored page on iPhone screen
     @State private var zoomScale: CGFloat = 1.0
@@ -27,6 +28,13 @@ public struct iOSReaderView: View {
 
     private var rightBadgeTitle: String {
         vm.readingDirection == .leftToRight ? String(localized: "Next") : String(localized: "Previous")
+    }
+
+    private var displayedCurrentPage: Int {
+        if let dragged = sliderDragPage {
+            return min(max(1, Int(dragged.rounded())), max(1, vm.totalPages))
+        }
+        return vm.currentPage
     }
 
     public var body: some View {
@@ -288,7 +296,7 @@ public struct iOSReaderView: View {
                 .lineLimit(2)
                 .padding(.horizontal, 20)
 
-            Text("\(vm.currentPage) / \(vm.totalPages)")
+            Text("\(displayedCurrentPage) / \(vm.totalPages)")
                 .font(.system(size: 38, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
@@ -355,15 +363,17 @@ public struct iOSReaderView: View {
             if vm.totalPages > 1 {
                 Slider(
                     value: Binding(
-                        get: { Double(vm.currentPage) },
-                        set: { vm.currentPage = Int($0.rounded()) }
+                        get: { sliderDragPage ?? Double(vm.currentPage) },
+                        set: { sliderDragPage = $0 }
                     ),
                     in: 1...Double(max(2, vm.totalPages)),
                     step: 1
                 ) { editing in
-                    if !editing {
+                    if !editing, let dragged = sliderDragPage {
+                        let target = Int(dragged.rounded())
+                        sliderDragPage = nil
                         fireHaptic()
-                        vm.jumpToPage(vm.currentPage)
+                        vm.jumpToPage(target)
                     }
                 }
                 .disabled(!vm.isConnected || vm.activeDocumentId == nil)
@@ -397,7 +407,7 @@ public struct iOSReaderView: View {
                     jumpPageInput = "\(vm.currentPage)"
                     showJumpAlert = true
                 } label: {
-                    Text("\(vm.currentPage)/\(vm.totalPages)")
+                    Text("\(displayedCurrentPage)/\(vm.totalPages)")
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
