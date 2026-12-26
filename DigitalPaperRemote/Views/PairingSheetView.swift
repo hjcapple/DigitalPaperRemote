@@ -19,7 +19,7 @@ public struct PairingSheetView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Sony Digital Paper Pairing")
                         .font(.title3.weight(.bold))
-                    Text("No official app or touch input on the Digital Paper screen required")
+                    Text("Pair with your Digital Paper using the PIN shown on its screen")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -59,7 +59,7 @@ public struct PairingSheetView: View {
                             .font(.subheadline.weight(.semibold))
                     }
 
-                    Text("A numeric PIN is now displayed on your Sony Digital Paper screen (no need to touch the E-Ink screen). Enter the PIN below:")
+                    Text("Enter the PIN displayed on your Digital Paper screen:")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -97,7 +97,7 @@ public struct PairingSheetView: View {
                 VStack(spacing: 14) {
                     ProgressView()
                         .controlSize(.large)
-                    Text("Verifying PIN, generating RSA-2048 keypair, and initializing device...")
+                    Text("Verifying PIN and registering pairing key...")
                         .font(.callout)
                         .multilineTextAlignment(.center)
                 }

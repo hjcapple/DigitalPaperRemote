@@ -168,7 +168,7 @@ public struct iOSSettingsView: View {
     }
 
     private var pairingAndBackupSection: some View {
-        Section("Standalone Pairing & Keys") {
+        Section("Pairing & Backup") {
             if let cred = vm.activeCredentialInfo {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.shield.fill")

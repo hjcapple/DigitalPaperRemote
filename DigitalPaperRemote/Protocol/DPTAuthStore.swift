@@ -27,6 +27,10 @@ public struct DPTCredentials: Sendable, Equatable {
         self.sourcePath = sourcePath
         self.isStandaloneStore = isStandaloneStore
     }
+
+    public var displayPath: String {
+        (sourcePath as NSString).abbreviatingWithTildeInPath
+    }
 }
 
 public struct DPTKeyBackupBundle: Codable, Sendable {
@@ -151,7 +155,7 @@ public enum DPTAuthStore {
             }
         }
 
-        for storeRoot in [standaloneStoreRoot, legacyStandaloneStoreRoot] {
+        for (storeRoot, isCurrentStore) in [(standaloneStoreRoot, true), (legacyStandaloneStoreRoot, false)] {
             let devicesDir = storeRoot.appendingPathComponent("devices", isDirectory: true)
             let lastDevice = (try? String(contentsOf: storeRoot.appendingPathComponent("lastdevice.dat"), encoding: .utf8))?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -163,7 +167,7 @@ public enum DPTAuthStore {
                     return a.lastPathComponent < b.lastPathComponent
                 }
                 for dir in sortedOwn {
-                    if let cred = loadFromDirectory(dir, isStandalone: true) {
+                    if let cred = loadFromDirectory(dir, isStandalone: isCurrentStore) {
                         results.append(cred)
                     }
                 }

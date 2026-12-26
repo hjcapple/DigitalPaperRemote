@@ -83,7 +83,7 @@ public enum DPTIncomingPDFStager {
     private static func shouldPreferEmbeddedTitle(rawStem: String, hasPDFExtension: Bool) -> Bool {
         if rawStem.isEmpty || !hasPDFExtension { return true }
         let lower = rawStem.lowercased()
-        if lower == "untitled" || rawStem == "未命名" || rawStem == "未命名文件" {
+        if lower == "untitled" || lower == "unnamed document" || rawStem == "未命名" || rawStem == "未命名文件" {
             return true
         }
         if lower.hasPrefix("printing.") || lower.hasPrefix("pmprinting") || lower.hasPrefix("tmp.") {

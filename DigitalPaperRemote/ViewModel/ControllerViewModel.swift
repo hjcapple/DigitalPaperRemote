@@ -760,7 +760,7 @@ public final class ControllerViewModel: ObservableObject {
             if isConnected {
                 try? await client.ensureInitializedAndSyncClock()
                 await refreshAllState(includeScreenshot: autoMirrorScreen)
-                self.statusBanner = String(localized: "Pairing and initialization complete; credentials saved in standalone vault")
+                self.statusBanner = String(localized: "Pairing complete")
             }
         } catch let err as DPTPairingError {
             if case .wrongPIN = err {
@@ -813,7 +813,7 @@ public final class ControllerViewModel: ObservableObject {
             if showPairingSheet {
                 Task { await cancelStandalonePairing() }
             }
-            statusBanner = String(localized: "Imported key into standalone vault; connecting to Digital Paper...")
+            statusBanner = String(localized: "Pairing key imported; connecting to Digital Paper...")
             Task {
                 await connectAutomatically(explicitCredentials: imported)
             }
@@ -834,7 +834,7 @@ public final class ControllerViewModel: ObservableObject {
         }
 
         let panel = NSSavePanel()
-        panel.title = String(localized: "Export Digital Paper Pairing Key Backup (for other Macs/iPhones or broken screens)")
+        panel.title = String(localized: "Export Pairing Key Backup")
         let snSuffix = cred.workspaceSerial ?? (serialNumber.isEmpty ? "backup" : serialNumber)
         panel.nameFieldStringValue = "DigitalPaper_\(snSuffix).dptkey"
         panel.allowedContentTypes = [.json, .data]
@@ -1882,7 +1882,7 @@ public final class ControllerViewModel: ObservableObject {
         guard isConnected else { return }
         do {
             try await client.ensureInitializedAndSyncClock()
-            statusBanner = String(localized: "Synced Digital Paper clock and verified activation status")
+            statusBanner = String(localized: "Synced Digital Paper system clock")
         } catch {
             statusBanner = String(localized: "Failed to sync clock: \(error.localizedDescription)")
         }

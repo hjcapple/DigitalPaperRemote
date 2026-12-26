@@ -151,7 +151,7 @@ public struct AppSettingsView: View {
             }
 
             Section {
-                Text("Tip: Left-click the left/right side of the page to turn pages; right-click anywhere to go back one page; Space and Left/Right arrow keys also turn pages.")
+                Text("Left-click the left or right half of the page, right-click to go back, or use Space and arrow keys.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -222,7 +222,7 @@ public struct AppSettingsView: View {
                 }
             }
 
-            Section("System & Auto-Sleep (Touch-Free)") {
+            Section("System & Auto-Sleep") {
                 Picker("Digital Paper Auto-Sleep", selection: Binding(
                     get: { vm.standbyTimeout },
                     set: { newVal in
@@ -248,7 +248,7 @@ public struct AppSettingsView: View {
                 HStack {
                     Text("System Clock")
                     Spacer()
-                    Button("Sync Clock & Activation Flag") {
+                    Button("Sync Device Clock") {
                         Task { await vm.syncDeviceClockAndInitFlag() }
                     }
                     .disabled(!vm.isConnected)
@@ -428,7 +428,7 @@ public struct AppSettingsView: View {
             } header: {
                 Text("Mac Wireless Fallback Address")
             } footer: {
-                Text("When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot above (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.")
+                Text("Used when Bonjour or Personal Hotspot discovery is unavailable.")
             }
         }
         .formStyle(.grouped)
@@ -522,7 +522,7 @@ public struct AppSettingsView: View {
 
     private var pairingAndBackupTab: some View {
         Form {
-            Section("Standalone Key Vault") {
+            Section("Pairing Key") {
                 if let cred = vm.activeCredentialInfo {
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark.shield.fill")
@@ -530,10 +530,10 @@ public struct AppSettingsView: View {
                             .foregroundStyle(.green)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(cred.isStandaloneStore
-                                 ? String(localized: "Using built-in standalone key vault (100% independent of official app)")
-                                 : String(localized: "Using external credential directory"))
+                                 ? String(localized: "Pairing Key Ready")
+                                 : String(localized: "Using External Credential Directory"))
                                 .font(.callout.weight(.medium))
-                            Text(cred.sourcePath)
+                            Text(cred.displayPath)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -566,7 +566,7 @@ public struct AppSettingsView: View {
             }
 
             Section {
-                Text("Tip: AirDrop the exported .dptkey file to your iPhone and import it there to connect instantly without re-pairing.")
+                Text("Export a .dptkey backup to transfer your pairing key to another Mac or iPhone.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -639,28 +639,6 @@
         }
       }
     },
-    "A numeric PIN is now displayed on your Sony Digital Paper screen (no need to touch the E-Ink screen). Enter the PIN below:": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A numeric PIN is now displayed on your Sony Digital Paper screen (no need to touch the E-Ink screen). Enter the PIN below:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请看一眼索尼电子纸墨水屏，屏幕上已自动弹出一串数字 PIN 码（无需点击墨水屏），请在下方输入该数字："
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請看一眼 Sony 電子紙墨水屏，螢幕上已自動彈出一串數字 PIN 碼（無需點擊墨水屏），請在下方輸入該數字："
-          }
-        }
-      }
-    },
     "Add & Connect...": {
       "localizations": {
         "en": {
@@ -837,24 +815,24 @@
         }
       }
     },
-    "Are you sure you want to delete this document from Digital Paper?": {
+    "All documents and subfolders inside it will also be deleted.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Are you sure you want to delete this document from Digital Paper?"
+            "value": "All documents and subfolders inside it will also be deleted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确定要从电子纸删除此文档吗？"
+            "value": "其中的所有文档和子文件夹也将一并删除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確定要從電子紙刪除此文件嗎？"
+            "value": "其中的所有文件與子資料夾也將一併刪除。"
           }
         }
       }
@@ -1717,28 +1695,6 @@
         }
       }
     },
-    "Delete Folder “%@”": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Folder “%@”"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除文件夹「%@」"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除資料夾「%@」"
-          }
-        }
-      }
-    },
     "Delete Folder...": {
       "localizations": {
         "en": {
@@ -1871,6 +1827,28 @@
         }
       }
     },
+    "Delete folder “%@” from Digital Paper?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete folder “%@” from Digital Paper?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定要从电子纸删除文件夹「%@」？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確定要從電子紙刪除資料夾「%@」？"
+          }
+        }
+      }
+    },
     "Delete from Digital Paper...": {
       "localizations": {
         "en": {
@@ -1915,112 +1893,24 @@
         }
       }
     },
-    "Delete this document from Digital Paper?": {
+    "Delete “%@” from Digital Paper?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete this document from Digital Paper?"
+            "value": "Delete “%@” from Digital Paper?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确定从电子纸删除此文档吗？"
+            "value": "确定要从电子纸删除《%@》？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確定從電子紙刪除此文件嗎？"
-          }
-        }
-      }
-    },
-    "Delete this folder and all files inside it?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete this folder and all files inside it?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确定要删除此文件夹及其内部所有文件吗？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確定要刪除此資料夾及其內部所有檔案嗎？"
-          }
-        }
-      }
-    },
-    "Delete this folder and all its contents?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete this folder and all its contents?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确定删除此文件夹及其内所有文档吗？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確定刪除此資料夾及其內所有文件嗎？"
-          }
-        }
-      }
-    },
-    "Delete “%@”": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete “%@”"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除《%@》"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除《%@》"
-          }
-        }
-      }
-    },
-    "Delete “%@” from Device": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete “%@” from Device"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从设备删除《%@》"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從裝置刪除《%@》"
+            "value": "確定要從電子紙刪除《%@》？"
           }
         }
       }
@@ -3059,6 +2949,28 @@
         }
       }
     },
+    "Enter the PIN displayed on your Digital Paper screen:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the PIN displayed on your Digital Paper screen:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入电子纸屏幕上显示的 PIN 码："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入電子紙螢幕上顯示的 PIN 碼："
+          }
+        }
+      }
+    },
     "Export / Share .dptkey Backup...": {
       "localizations": {
         "en": {
@@ -3147,28 +3059,6 @@
         }
       }
     },
-    "Export Digital Paper Pairing Key Backup (for other Macs/iPhones or broken screens)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export Digital Paper Pairing Key Backup (for other Macs/iPhones or broken screens)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导出电子纸配对密钥备份（可用于换电脑/手机或屏幕全黑时免配对恢复）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯出電子紙配對金鑰備份（可用於換電腦/手機或螢幕全黑時免配對復原）"
-          }
-        }
-      }
-    },
     "Export Key Backup (.dptkey)...": {
       "localizations": {
         "en": {
@@ -3209,6 +3099,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "匯出 PDF 到 Mac（含手寫批註）..."
+          }
+        }
+      }
+    },
+    "Export Pairing Key Backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Pairing Key Backup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出配对密钥备份"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出配對金鑰備份"
+          }
+        }
+      }
+    },
+    "Export a .dptkey backup to transfer your pairing key to another Mac or iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export a .dptkey backup to transfer your pairing key to another Mac or iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出 .dptkey 备份文件可将配对密钥迁移至其他 Mac 或 iPhone。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出 .dptkey 備份檔可將配對金鑰轉移至其他 Mac 或 iPhone。"
           }
         }
       }
@@ -4379,28 +4313,6 @@
         }
       }
     },
-    "Imported key into standalone vault; connecting to Digital Paper...": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Imported key into standalone vault; connecting to Digital Paper..."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已导入密钥到独立密钥库，正在连接电子纸..."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已匯入金鑰至獨立金鑰庫，正在連線至電子紙..."
-          }
-        }
-      }
-    },
     "In Range": {
       "localizations": {
         "en": {
@@ -4731,6 +4643,28 @@
         }
       }
     },
+    "Left-click the left or right half of the page, right-click to go back, or use Space and arrow keys.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left-click the left or right half of the page, right-click to go back, or use Space and arrow keys."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左键点击页面左/右半区翻页，右键返回上一页，也可使用空格与方向键。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左鍵點擊頁面左／右半區翻頁，右鍵返回上一頁，亦可使用空白鍵與方向鍵。"
+          }
+        }
+      }
+    },
     "Library": {
       "localizations": {
         "en": {
@@ -4859,28 +4793,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "管理電子紙連線的熱點 Wi-Fi..."
-          }
-        }
-      }
-    },
-    "Manage Wi-Fi networks on Digital Paper without touching its screen (pre-save iPhone Personal Hotspot with Maximize Compatibility enabled for outdoor use)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage Wi-Fi networks on Digital Paper without touching its screen (pre-save iPhone Personal Hotspot with Maximize Compatibility enabled for outdoor use)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无需触控墨水屏即可管理电子纸 Wi-Fi（可提前添加开启「最大兼容性」的 iPhone 个人热点以便户外无网使用）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無需觸控墨水螢幕即可管理電子紙 Wi-Fi（可預先加入開啟「最大相容性」的 iPhone 個人熱點以便戶外無網使用）"
           }
         }
       }
@@ -5787,28 +5699,6 @@
         }
       }
     },
-    "No official app or touch input on the Digital Paper screen required": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No official app or touch input on the Digital Paper screen required"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无需官方 App，也无需触摸电子纸屏幕"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無需官方 App，也無需觸摸電子紙螢幕"
-          }
-        }
-      }
-    },
     "No pairing key available to export": {
       "localizations": {
         "en": {
@@ -5842,13 +5732,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未找到该电子纸的配对密钥。请发起 PIN 码独立配对，或导入已备份的 .dptkey 密钥文件。"
+            "value": "尚未找到该设备的配对密钥，请通过 PIN 码配对或导入 .dptkey 备份文件。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未找到該電子紙的配對金鑰。請發起 PIN 碼獨立配對，或匯入已備份的 .dptkey 金鑰檔案。"
+            "value": "尚未找到該裝置的配對金鑰，請透過 PIN 碼配對或匯入 .dptkey 備份檔案。"
           }
         }
       }
@@ -5886,13 +5776,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前尚未保存配对密钥，请点击下方按钮发起 PIN 码独立配对或导入备份。"
+            "value": "尚未保存配对密钥，可通过 PIN 码配对或导入备份。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前尚未儲存配對金鑰，請點擊下方按鈕發起 PIN 碼獨立配對或匯入備份。"
+            "value": "尚未儲存配對金鑰，可透過 PIN 碼配對或匯入備份。"
           }
         }
       }
@@ -6656,13 +6546,35 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发起 PIN 码独立配对..."
+            "value": "通过 PIN 码配对..."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "發起 PIN 碼獨立配對..."
+            "value": "透過 PIN 碼配對..."
+          }
+        }
+      }
+    },
+    "Pair with your Digital Paper using the PIN shown on its screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair with your Digital Paper using the PIN shown on its screen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用电子纸屏幕上显示的 PIN 码完成配对"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用電子紙螢幕上顯示的 PIN 碼完成配對"
           }
         }
       }
@@ -6678,13 +6590,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "独立配对成功！正在连接并初始化电子纸..."
+            "value": "配对成功，正在连接电子纸..."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "獨立配對成功！正在連線並初始化電子紙..."
+            "value": "配對成功，正在連線至電子紙..."
           }
         }
       }
@@ -6733,6 +6645,50 @@
         }
       }
     },
+    "Pairing Key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing Key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对密钥"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配對金鑰"
+          }
+        }
+      }
+    },
+    "Pairing Key Ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing Key Ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对密钥已就绪"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配對金鑰已就緒"
+          }
+        }
+      }
+    },
     "Pairing Key Saved (%@)": {
       "localizations": {
         "en": {
@@ -6755,24 +6711,24 @@
         }
       }
     },
-    "Pairing and initialization complete; credentials saved in standalone vault": {
+    "Pairing complete": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pairing and initialization complete; credentials saved in standalone vault"
+            "value": "Pairing complete"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已完成独立配对与初始化，密钥已安全保存在本应用独立库中"
+            "value": "配对完成"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已完成獨立配對與初始化，金鑰已安全儲存在本應用獨立庫中"
+            "value": "配對完成"
           }
         }
       }
@@ -6839,6 +6795,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已觸發配對：%@"
+          }
+        }
+      }
+    },
+    "Pairing key imported; connecting to Digital Paper...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing key imported; connecting to Digital Paper..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已导入配对密钥，正在连接电子纸..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已匯入配對金鑰，正在連線至電子紙..."
           }
         }
       }
@@ -9010,13 +8988,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "索尼电子纸独立配对向导"
+            "value": "配对索尼电子纸"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sony 電子紙獨立配對精靈"
+            "value": "配對 Sony 電子紙"
           }
         }
       }
@@ -9127,50 +9105,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "分割畫面目標"
-          }
-        }
-      }
-    },
-    "Standalone Key Vault": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Standalone Key Vault"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "独立密钥库状态"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "獨立金鑰庫狀態"
-          }
-        }
-      }
-    },
-    "Standalone Pairing & Keys": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Standalone Pairing & Keys"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "独立配对与密钥管理"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "獨立配對與金鑰管理"
           }
         }
       }
@@ -9417,28 +9351,6 @@
         }
       }
     },
-    "Sync Clock & Activation Flag": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sync Clock & Activation Flag"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步 Mac 时间与激活状态"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步 Mac 時間與啟用狀態"
-          }
-        }
-      }
-    },
     "Sync Device Clock": {
       "localizations": {
         "en": {
@@ -9461,46 +9373,46 @@
         }
       }
     },
-    "Synced Digital Paper clock and verified activation status": {
+    "Synced Digital Paper system clock": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Synced Digital Paper clock and verified activation status"
+            "value": "Synced Digital Paper system clock"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已同步电子纸系统时间并确认初始化激活状态"
+            "value": "已同步电子纸系统时间"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已同步電子紙系統時間並確認初始化啟用狀態"
+            "value": "已同步電子紙系統時間"
           }
         }
       }
     },
-    "System & Auto-Sleep (Touch-Free)": {
+    "System & Auto-Sleep": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "System & Auto-Sleep (Touch-Free)"
+            "value": "System & Auto-Sleep"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "系统与防休眠设置（免触屏）"
+            "value": "系统与自动休眠"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "系統與防休眠設定（免觸控）"
+            "value": "系統與自動休眠"
           }
         }
       }
@@ -9659,46 +9571,24 @@
         }
       }
     },
-    "Tip: AirDrop the exported .dptkey file to your iPhone and import it there to connect instantly without re-pairing.": {
+    "This action cannot be undone.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tip: AirDrop the exported .dptkey file to your iPhone and import it there to connect instantly without re-pairing."
+            "value": "This action cannot be undone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "小贴士：导出的 .dptkey 备份文件可通过 AirDrop 直接发给你的 iPhone 导入，手机端无需再次输入 PIN 码即可秒连。"
+            "value": "此操作无法撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "小提示：匯出的 .dptkey 備份檔可透過 AirDrop 直接傳給你的 iPhone 匯入，手機端無需再次輸入 PIN 碼即可秒連。"
-          }
-        }
-      }
-    },
-    "Tip: Left-click the left/right side of the page to turn pages; right-click anywhere to go back one page; Space and Left/Right arrow keys also turn pages.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tip: Left-click the left/right side of the page to turn pages; right-click anywhere to go back one page; Space and Left/Right arrow keys also turn pages."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "操作说明：在右侧阅读画面左键点击左/右侧即可翻页；在任意位置点「鼠标右键」固定返回上一页；同样支持键盘空格与左右方向键翻页。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "操作說明：在右側閱讀畫面左鍵點擊左/右側即可翻頁；在任意位置點「滑鼠右鍵」固定返回上一頁；同樣支援鍵盤空白鍵與左右方向鍵翻頁。"
+            "value": "此操作無法復原。"
           }
         }
       }
@@ -10143,6 +10033,28 @@
         }
       }
     },
+    "Used when Bonjour or Personal Hotspot discovery is unavailable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used when Bonjour or Personal Hotspot discovery is unavailable."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当 Bonjour 或个人热点自动发现不可用时使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "當 Bonjour 或個人熱點自動探索不可用時使用。"
+          }
+        }
+      }
+    },
     "Using DHCP (Automatic)": {
       "localizations": {
         "en": {
@@ -10165,46 +10077,24 @@
         }
       }
     },
-    "Using built-in standalone key vault (100% independent of official app)": {
+    "Using External Credential Directory": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Using built-in standalone key vault (100% independent of official app)"
+            "value": "Using External Credential Directory"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已启用本软件独立密钥库（完全不依赖官方 App）"
+            "value": "正在使用外部密钥目录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已啟用本軟體獨立金鑰庫（完全不依賴官方 App）"
-          }
-        }
-      }
-    },
-    "Using external credential directory": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Using external credential directory"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前读取外部密钥目录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前讀取外部金鑰目錄"
+            "value": "正在使用外部金鑰目錄"
           }
         }
       }
@@ -10231,24 +10121,46 @@
         }
       }
     },
-    "Verifying PIN, generating RSA-2048 keypair, and initializing device...": {
+    "Verifying PIN and registering pairing key...": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verifying PIN, generating RSA-2048 keypair, and initializing device..."
+            "value": "Verifying PIN and registering pairing key..."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在校验 PIN 码、生成 RSA-2048 密钥对并完成设备初始化..."
+            "value": "正在验证 PIN 码并注册配对密钥..."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在驗證 PIN 碼、產生 RSA-2048 金鑰對並完成裝置初始化..."
+            "value": "正在驗證 PIN 碼並註冊配對金鑰..."
+          }
+        }
+      }
+    },
+    "View, add, edit, or remove Wi-Fi networks saved on your Digital Paper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View, add, edit, or remove Wi-Fi networks saved on your Digital Paper"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看、添加、编辑或删除电子纸上已保存的 Wi-Fi 网络"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢視、新增、編輯或刪除電子紙上已儲存的 Wi-Fi 網路"
           }
         }
       }
@@ -10293,28 +10205,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "企業級 802.1X"
-          }
-        }
-      }
-    },
-    "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot above (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot above (with Maximize Compatibility enabled) for outdoor use without Wi-Fi."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拔掉 USB 线后，Mac 会自动通过 Bonjour、个人热点或上述地址无线连接。提示：可在上方提前添加 iPhone 个人热点（开启「最大兼容性」），出门无 Wi-Fi 也能无线翻页。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拔除 USB 線後，Mac 會自動透過 Bonjour、個人熱點或上述位址無線連線。提示：可在上方預先加入 iPhone 個人熱點（開啟「最大相容性」），外出無 Wi-Fi 也能無線翻頁。"
           }
         }
       }

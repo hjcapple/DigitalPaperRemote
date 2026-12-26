@@ -137,26 +137,31 @@ public struct MainWindowView: View {
             PairingSheetView(vm: vm)
         }
         // Delete Entry Confirmation
-        .confirmationDialog(
-            entryPendingDeletion?.isFolder == true
-                ? String(localized: "Delete this folder and all files inside it?")
-                : String(localized: "Are you sure you want to delete this document from Digital Paper?"),
+        .alert(
+            entryPendingDeletion.map { entry in
+                entry.isFolder
+                    ? String(localized: "Delete folder “\(entry.entryName)” from Digital Paper?")
+                    : String(localized: "Delete “\(entry.entryName)” from Digital Paper?")
+            } ?? String(localized: "Delete"),
             isPresented: Binding(
                 get: { entryPendingDeletion != nil },
                 set: { if !$0 { entryPendingDeletion = nil } }
             ),
             presenting: entryPendingDeletion
         ) { entry in
-            Button(
-                entry.isFolder ? String(localized: "Delete Folder “\(entry.entryName)”") : String(localized: "Delete “\(entry.entryName)” from Device"),
-                role: .destructive
-            ) {
+            Button("Delete", role: .destructive) {
                 Task { await vm.deleteEntryFromDevice(entry) }
                 entryPendingDeletion = nil
             }
             Button("Cancel", role: .cancel) {
                 entryPendingDeletion = nil
             }
+        } message: { entry in
+            Text(
+                entry.isFolder
+                    ? String(localized: "All documents and subfolders inside it will also be deleted.")
+                    : String(localized: "This action cannot be undone.")
+            )
         }
         // New Folder Prompt Alert
         .alert("New Folder", isPresented: $showNewFolderAlert) {

@@ -300,24 +300,29 @@ public struct iOSLibraryView: View {
             } message: {
                 Text("Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi (or iPhone Personal Hotspot) and paired.")
             }
-            .confirmationDialog(
-                entryPendingDeletion?.isFolder == true
-                    ? String(localized: "Delete this folder and all its contents?")
-                    : String(localized: "Delete this document from Digital Paper?"),
+            .alert(
+                entryPendingDeletion.map { entry in
+                    entry.isFolder
+                        ? String(localized: "Delete folder “\(entry.entryName)” from Digital Paper?")
+                        : String(localized: "Delete “\(entry.entryName)” from Digital Paper?")
+                } ?? String(localized: "Delete"),
                 isPresented: Binding(
                     get: { entryPendingDeletion != nil },
                     set: { if !$0 { entryPendingDeletion = nil } }
                 ),
                 presenting: entryPendingDeletion
             ) { entry in
-                Button(
-                    entry.isFolder ? String(localized: "Delete Folder “\(entry.entryName)”") : String(localized: "Delete “\(entry.entryName)”"),
-                    role: .destructive
-                ) {
+                Button("Delete", role: .destructive) {
                     Task { await vm.deleteEntryFromDevice(entry) }
                     entryPendingDeletion = nil
                 }
                 Button("Cancel", role: .cancel) { entryPendingDeletion = nil }
+            } message: { entry in
+                Text(
+                    entry.isFolder
+                        ? String(localized: "All documents and subfolders inside it will also be deleted.")
+                        : String(localized: "This action cannot be undone.")
+                )
             }
             .alert("New Folder", isPresented: $showNewFolderAlert) {
                 TextField("Folder Name", text: $newFolderNameInput)
