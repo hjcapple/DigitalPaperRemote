@@ -45,46 +45,24 @@
         }
       }
     },
-    " · Connected": {
+    "%@ (%@)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " · Connected"
+            "value": "%1$@ (%2$@)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": " · 已连接"
+            "value": "%1$@ (%2$@)"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": " · 已連線"
-          }
-        }
-      }
-    },
-    "%@ (%@)%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (%@)%@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (%@)%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (%@)%@"
+            "value": "%1$@ (%2$@)"
           }
         }
       }
@@ -173,6 +151,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "可用 %@ / %@"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
           }
         }
       }
@@ -309,6 +309,28 @@
         }
       }
     },
+    "%lld network(s) saved on Digital Paper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld network(s) saved on Digital Paper"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电子纸上已保存 %lld 个网络"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電子紙上已儲存 %lld 個網路"
+          }
+        }
+      }
+    },
     "%lld pages total": {
       "localizations": {
         "en": {
@@ -415,28 +437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld/%lld 頁"
-          }
-        }
-      }
-    },
-    "(Hidden Network)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(Hidden Network)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(隐藏网络)"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(隱藏網路)"
           }
         }
       }
@@ -657,6 +657,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "請看一眼 Sony 電子紙墨水屏，螢幕上已自動彈出一串數字 PIN 碼（無需點擊墨水屏），請在下方輸入該數字："
+          }
+        }
+      }
+    },
+    "Add & Connect...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add & Connect..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加并连接..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入並連線..."
+          }
+        }
+      }
+    },
+    "Add Network...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Network..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加网络..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入網路..."
+          }
+        }
+      }
+    },
+    "Add Wi-Fi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Wi-Fi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加 Wi-Fi"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Add Wi-Fi or Personal Hotspot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Wi-Fi or Personal Hotspot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加 Wi-Fi 或个人热点"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入 Wi-Fi 或個人熱點"
+          }
+        }
+      }
+    },
+    "Add...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入..."
           }
         }
       }
@@ -1123,6 +1233,28 @@
         }
       }
     },
+    "Configure IPv4": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure IPv4"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置 IPv4"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 IPv4"
+          }
+        }
+      }
+    },
     "Connect": {
       "localizations": {
         "en": {
@@ -1145,24 +1277,24 @@
         }
       }
     },
-    "Connect Digital Paper to Wi-Fi for wireless or iPhone control": {
+    "Connect Digital Paper via USB or Wi-Fi first to view, add, edit, or delete saved Wi-Fi networks.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect Digital Paper to Wi-Fi for wireless or iPhone control"
+            "value": "Connect Digital Paper via USB or Wi-Fi first to view, add, edit, or delete saved Wi-Fi networks."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择热点让电子纸连入局域网（便于拔线或使用 iPhone 控制）"
+            "value": "请先通过 USB 线或 Wi-Fi 连上电子纸，即可查看、添加、编辑或删除已保存的 Wi-Fi 网络。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇熱點讓電子紙連入區域網路（便於拔線或使用 iPhone 控制）"
+            "value": "請先透過 USB 線或 Wi-Fi 連上電子紙，即可檢視、加入、編輯或刪除已儲存的 Wi-Fi 網路。"
           }
         }
       }
@@ -1229,6 +1361,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已連線 %@ · %@"
+          }
+        }
+      }
+    },
+    "Connected to “%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接到“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已連線至「%@」"
           }
         }
       }
@@ -1607,6 +1761,94 @@
         }
       }
     },
+    "Delete Network...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Network..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除网络..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除網路..."
+          }
+        }
+      }
+    },
+    "Delete Saved Network": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Saved Network"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除已保存网络"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除已儲存網路"
+          }
+        }
+      }
+    },
+    "Delete Saved Network...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Saved Network..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除已保存网络..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除已儲存網路..."
+          }
+        }
+      }
+    },
+    "Delete Saved Wi-Fi?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Saved Wi-Fi?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除已保存的 Wi-Fi？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除已儲存的 Wi-Fi？"
+          }
+        }
+      }
+    },
     "Delete failed: %@": {
       "localizations": {
         "en": {
@@ -1647,6 +1889,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "從電子紙刪除..."
+          }
+        }
+      }
+    },
+    "Delete saved Wi-Fi network": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete saved Wi-Fi network"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除该已保存的 Wi-Fi 网络"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除此已儲存的 Wi-Fi 網路"
           }
         }
       }
@@ -2135,28 +2399,6 @@
         }
       }
     },
-    "Digital Paper Wi-Fi Networks": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Digital Paper Wi-Fi Networks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "电子纸内置 Wi-Fi 热点管理"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "電子紙內建 Wi-Fi 熱點管理"
-          }
-        }
-      }
-    },
     "Digital Paper Wi-Fi Settings": {
       "localizations": {
         "en": {
@@ -2197,6 +2439,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已關閉電子紙 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Digital Paper Wi-Fi turned on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digital Paper Wi-Fi turned on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启电子纸 Wi-Fi"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已開啟電子紙 Wi-Fi"
           }
         }
       }
@@ -2531,6 +2795,116 @@
         }
       }
     },
+    "Edit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編輯"
+          }
+        }
+      }
+    },
+    "Edit Network...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Network..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑网络..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編輯網路..."
+          }
+        }
+      }
+    },
+    "Edit Saved Wi-Fi Network": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Saved Wi-Fi Network"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑已保存的 Wi-Fi 网络"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編輯已儲存的 Wi-Fi 網路"
+          }
+        }
+      }
+    },
+    "Edit Wi-Fi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Wi-Fi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑 Wi-Fi"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編輯 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Enable Wi-Fi on Digital Paper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Wi-Fi on Digital Paper"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启电子纸 Wi-Fi"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟電子紙 Wi-Fi"
+          }
+        }
+      }
+    },
     "Ensure Digital Paper is powered on and connected via USB cable or the same Wi-Fi network.": {
       "localizations": {
         "en": {
@@ -2637,50 +3011,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸入 Wi-Fi 密碼"
-          }
-        }
-      }
-    },
-    "Enter hidden network SSID manually": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter hidden network SSID manually"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动输入隐藏热点名称 (SSID)"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手動輸入隱藏熱點名稱 (SSID)"
-          }
-        }
-      }
-    },
-    "Enter hidden or custom SSID manually": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter hidden or custom SSID manually"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动输入隐藏或指定 SSID"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手動輸入隱藏或指定 SSID"
           }
         }
       }
@@ -2989,6 +3319,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定 Wi-Fi 失敗: %@"
+          }
+        }
+      }
+    },
+    "Failed to connect Wi-Fi: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to connect Wi-Fi: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接 Wi-Fi 失败：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線 Wi-Fi 失敗：%@"
           }
         }
       }
@@ -3565,28 +3917,6 @@
         }
       }
     },
-    "Forget Network": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forget Network"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除此已存热点"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除此已存熱點"
-          }
-        }
-      }
-    },
     "Forward 10 Pages": {
       "localizations": {
         "en": {
@@ -3741,6 +4071,28 @@
         }
       }
     },
+    "Hide password": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide password"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏密碼"
+          }
+        }
+      }
+    },
     "Hotspot": {
       "localizations": {
         "en": {
@@ -3759,6 +4111,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "個人熱點"
+          }
+        }
+      }
+    },
+    "IP Address (e.g. 192.168.1.50)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP Address (e.g. 192.168.1.50)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP 地址（如 192.168.1.50）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP 位址（如 192.168.1.50）"
+          }
+        }
+      }
+    },
+    "IPv4 Configuration": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPv4 Configuration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPv4 地址配置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPv4 位址設定"
           }
         }
       }
@@ -3961,6 +4357,28 @@
         }
       }
     },
+    "In Range": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Range"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近"
+          }
+        }
+      }
+    },
     "Incorrect PIN. Please check the digits shown on your Digital Paper screen and try again.": {
       "localizations": {
         "en": {
@@ -4133,6 +4551,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "最後一頁 (End)"
+          }
+        }
+      }
+    },
+    "Leave blank to keep saved password": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave blank to keep saved password"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空则保持原密码不变"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空則保留原密碼不變"
+          }
+        }
+      }
+    },
+    "Leave the password field blank to keep the existing password saved on Digital Paper, or enter a new password to update it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave the password field blank to keep the existing password saved on Digital Paper, or enter a new password to update it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码留空将保持电子纸中已保存的原密码不变；如需修改密码请直接输入新密码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼留空將保留電子紙中已儲存的原密碼不變；如需修改密碼請直接輸入新密碼。"
           }
         }
       }
@@ -4397,6 +4859,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "日漫翻頁"
+          }
+        }
+      }
+    },
+    "Manually (Static IP)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manually (Static IP)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动（静态 IP）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手動（靜態 IP）"
           }
         }
       }
@@ -4731,46 +5215,68 @@
         }
       }
     },
-    "Nearby & Saved Networks": {
+    "Nearby Available Networks": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nearby & Saved Networks"
+            "value": "Nearby Available Networks"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "附近与已保存热点"
+            "value": "附近可用网络"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "附近與已儲存熱點"
+            "value": "附近可用網路"
           }
         }
       }
     },
-    "Nearby Network": {
+    "Network Credentials": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nearby Network"
+            "value": "Network Credentials"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择附近热点"
+            "value": "网络名称与认证"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇附近熱點"
+            "value": "網路名稱與驗證"
+          }
+        }
+      }
+    },
+    "Network Name (SSID)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network Name (SSID)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络名称 (SSID)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "網路名稱 (SSID)"
           }
         }
       }
@@ -5281,24 +5787,68 @@
         }
       }
     },
-    "None (Open)": {
+    "No saved Wi-Fi networks on Digital Paper yet. Click “Add Network...” to pre-save a router or iPhone Personal Hotspot.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None (Open)"
+            "value": "No saved Wi-Fi networks on Digital Paper yet. Click “Add Network...” to pre-save a router or iPhone Personal Hotspot."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无密码"
+            "value": "电子纸上暂无已保存的 Wi-Fi。点击右上角「添加网络...」可添加路由器或 iPhone 个人热点。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無密碼"
+            "value": "電子紙上尚無已儲存的 Wi-Fi。點選右上角「加入網路...」可加入路由器或 iPhone 個人熱點。"
+          }
+        }
+      }
+    },
+    "No saved Wi-Fi networks yet. Tap “Add Network...” to save a Wi-Fi router or Personal Hotspot.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved Wi-Fi networks yet. Tap “Add Network...” to save a Wi-Fi router or Personal Hotspot."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无已保存的 Wi-Fi。点击「添加网络...」可保存路由器或个人热点。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚無已儲存的 Wi-Fi。點選「加入網路...」可儲存路由器或個人熱點。"
+          }
+        }
+      }
+    },
+    "None (Open Network)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None (Open Network)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无加密（开放网络）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無加密（開放網路）"
           }
         }
       }
@@ -5409,6 +5959,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "尚未連線至 Sony 電子紙裝置"
+          }
+        }
+      }
+    },
+    "Not connected to a Wi-Fi network": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected to a Wi-Fi network"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前未连接 Wi-Fi 网络"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前未連接 Wi-Fi 網路"
           }
         }
       }
@@ -6271,6 +6843,28 @@
         }
       }
     },
+    "Primary DNS (e.g. 8.8.8.8)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primary DNS (e.g. 8.8.8.8)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首选 DNS（如 8.8.8.8）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主要 DNS（如 8.8.8.8）"
+          }
+        }
+      }
+    },
     "Put Digital Paper to Sleep": {
       "localizations": {
         "en": {
@@ -6667,6 +7261,28 @@
         }
       }
     },
+    "Refresh Wi-Fi status and saved list": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh Wi-Fi status and saved list"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新 Wi-Fi 连接状态与已保存列表"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新整理 Wi-Fi 連線狀態與已儲存清單"
+          }
+        }
+      }
+    },
     "Reload Table of Contents": {
       "localizations": {
         "en": {
@@ -6707,6 +7323,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "遠端電源控制"
+          }
+        }
+      }
+    },
+    "Remove “%@” from Sony Digital Paper?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove “%@” from Sony Digital Paper?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定从索尼电子纸中删除已保存的网络“%@”吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確定要從 Sony 電子紙中刪除已儲存的網路「%@」嗎？"
           }
         }
       }
@@ -7019,6 +7657,28 @@
         }
       }
     },
+    "Router / Gateway (e.g. 192.168.1.1)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Router / Gateway (e.g. 192.168.1.1)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路由器 / 网关（如 192.168.1.1）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路由器 / 閘道（如 192.168.1.1）"
+          }
+        }
+      }
+    },
     "S/N %@": {
       "localizations": {
         "en": {
@@ -7041,28 +7701,6 @@
         }
       }
     },
-    "SSID Name": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SSID Name"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SSID 名称"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SSID 名稱"
-          }
-        }
-      }
-    },
     "Save": {
       "localizations": {
         "en": {
@@ -7081,6 +7719,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "儲存"
+          }
+        }
+      }
+    },
+    "Save & Apply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save & Apply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存修改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存變更"
           }
         }
       }
@@ -7195,24 +7855,24 @@
         }
       }
     },
-    "Saved": {
+    "Save a Wi-Fi router or iPhone Personal Hotspot (enable Maximize Compatibility on iPhone)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved"
+            "value": "Save a Wi-Fi router or iPhone Personal Hotspot (enable Maximize Compatibility on iPhone)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存"
+            "value": "保存路由器 Wi-Fi 或 iPhone 个人热点（请在 iPhone 热点设置中开启「最大兼容性」）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已儲存"
+            "value": "儲存路由器 Wi-Fi 或 iPhone 個人熱點（請在 iPhone 熱點設定中開啟「最大相容性」）"
           }
         }
       }
@@ -7239,24 +7899,90 @@
         }
       }
     },
-    "Scan": {
+    "Saved Networks (%lld)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan"
+            "value": "Saved Networks (%lld)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "扫描"
+            "value": "已保存网络 (%lld)"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "掃描"
+            "value": "已儲存網路 (%lld)"
+          }
+        }
+      }
+    },
+    "Saved Wi-Fi Networks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved Wi-Fi Networks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电子纸已保存的 Wi-Fi 网络"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電子紙已儲存的 Wi-Fi 網路"
+          }
+        }
+      }
+    },
+    "Saved Wi-Fi configuration for “%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved Wi-Fi configuration for “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存网络“%@”的配置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已儲存網路「%@」的設定"
+          }
+        }
+      }
+    },
+    "Saving Wi-Fi “%@” to Digital Paper...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving Wi-Fi “%@” to Digital Paper..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在将 Wi-Fi“%@”保存到电子纸..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在將 Wi-Fi「%@」儲存至電子紙..."
           }
         }
       }
@@ -7283,46 +8009,46 @@
         }
       }
     },
-    "Scan Networks": {
+    "Scan Nearby": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan Networks"
+            "value": "Scan Nearby"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "扫描热点"
+            "value": "扫描附近"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "掃描熱點"
+            "value": "掃描附近"
           }
         }
       }
     },
-    "Scan complete: %lld networks found": {
+    "Scan complete: %lld nearby networks found": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan complete: %lld networks found"
+            "value": "Scan complete: %lld nearby networks found"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "扫描完成，共发现 %lld 个网络"
+            "value": "扫描完成，发现附近 %lld 个无线网络"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "掃描完成，共發現 %lld 個網路"
+            "value": "掃描完成，找到附近 %lld 個無線網路"
           }
         }
       }
@@ -7591,6 +8317,28 @@
         }
       }
     },
+    "Secondary DNS (Optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secondary DNS (Optional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备用 DNS（选填）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次要 DNS（選填）"
+          }
+        }
+      }
+    },
     "Security": {
       "localizations": {
         "en": {
@@ -7657,28 +8405,6 @@
         }
       }
     },
-    "Select a Wi-Fi network from the list above": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select a Wi-Fi network from the list above"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在上方列表中点选一个要连接的 Wi-Fi 网络"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請在上方列表中點選一個要連線的 Wi-Fi 網路"
-          }
-        }
-      }
-    },
     "Select a book from the Library first": {
       "localizations": {
         "en": {
@@ -7697,50 +8423,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "請先在左側書庫開啟一本書"
-          }
-        }
-      }
-    },
-    "Select...": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select..."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请选择..."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請選擇..."
-          }
-        }
-      }
-    },
-    "Selected: %@ (%@)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selected: %@ (%@)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "准备连接：%@ (%@)"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "準備連線：%@ (%@)"
           }
         }
       }
@@ -7873,6 +8555,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "在閱讀區右側展開/收起目前書籍的章節目錄 (⌘T)"
+          }
+        }
+      }
+    },
+    "Show password": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show password"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示密碼"
           }
         }
       }
@@ -8251,24 +8955,90 @@
         }
       }
     },
-    "Submitted Wi-Fi configuration for “%@”": {
+    "Static IP": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitted Wi-Fi configuration for “%@”"
+            "value": "Static IP"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已提交 Wi-Fi「%@」连接配置"
+            "value": "静态 IP"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已提交 Wi-Fi「%@」連線設定"
+            "value": "靜態 IP"
+          }
+        }
+      }
+    },
+    "Static IP %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Static IP %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静态 IP %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "靜態 IP %@"
+          }
+        }
+      }
+    },
+    "Submitted connection request for “%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submitted connection request for “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已向电子纸发起连接“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已向電子紙發起連線「%@」"
+          }
+        }
+      }
+    },
+    "Subnet Prefix or Mask (e.g. 24 or 255.255.255.0)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subnet Prefix or Mask (e.g. 24 or 255.255.255.0)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子网前缀或掩码（如 24 或 255.255.255.0）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子網路前置長度或遮罩（如 24 或 255.255.255.0）"
           }
         }
       }
@@ -9043,6 +9813,28 @@
         }
       }
     },
+    "Update password, network name, security, or IPv4 settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update password, network name, security, or IPv4 settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改密码、网络名称 (SSID)、加密方式或 IPv4 地址设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改密碼、網路名稱 (SSID)、加密方式或 IPv4 位址設定"
+          }
+        }
+      }
+    },
     "Updated device owner name": {
       "localizations": {
         "en": {
@@ -9083,6 +9875,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在上傳《%@》到電子紙..."
+          }
+        }
+      }
+    },
+    "Using DHCP (Automatic)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using DHCP (Automatic)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 DHCP（自动获取）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 DHCP（自動取得）"
           }
         }
       }
@@ -9175,24 +9989,24 @@
         }
       }
     },
-    "WPA/WPA2": {
+    "WPA / WPA2 Personal": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "WPA/WPA2"
+            "value": "WPA / WPA2 Personal"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "WPA/WPA2"
+            "value": "WPA / WPA2 个人级"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "WPA/WPA2"
+            "value": "WPA / WPA2 個人級"
           }
         }
       }
@@ -9219,24 +10033,24 @@
         }
       }
     },
-    "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot below (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.": {
+    "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot above (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot below (with Maximize Compatibility enabled) for outdoor use without Wi-Fi."
+            "value": "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot above (with Maximize Compatibility enabled) for outdoor use without Wi-Fi."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拔掉 USB 线后，Mac 会自动通过 Bonjour、个人热点或上述地址无线连接。提示：可在下方提前保存 iPhone 个人热点（开启「最大兼容性」），出门无 Wi-Fi 也能无线翻页。"
+            "value": "拔掉 USB 线后，Mac 会自动通过 Bonjour、个人热点或上述地址无线连接。提示：可在上方提前添加 iPhone 个人热点（开启「最大兼容性」），出门无 Wi-Fi 也能无线翻页。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "拔除 USB 線後，Mac 會自動透過 Bonjour、個人熱點或上述位址無線連線。提示：可在下方預先儲存 iPhone 個人熱點（開啟「最大相容性」），外出無 Wi-Fi 也能無線翻頁。"
+            "value": "拔除 USB 線後，Mac 會自動透過 Bonjour、個人熱點或上述位址無線連線。提示：可在上方預先加入 iPhone 個人熱點（開啟「最大相容性」），外出無 Wi-Fi 也能無線翻頁。"
           }
         }
       }
@@ -9281,50 +10095,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wi-Fi 無線 (%@)"
-          }
-        }
-      }
-    },
-    "Wi-Fi Name (SSID)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi Name (SSID)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi 名称 (SSID)"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi 名稱 (SSID)"
-          }
-        }
-      }
-    },
-    "Wi-Fi Password": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi Password"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi 密码"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi 密碼"
           }
         }
       }

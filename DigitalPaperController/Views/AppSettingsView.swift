@@ -8,12 +8,9 @@ public struct AppSettingsView: View {
     @State private var confirmPowerAction: DPTPowerAction?
     @State private var showLocalPairingSheet: Bool = false
 
-    // Inline Wi-Fi configuration state
-    @State private var selectedAP: DPTWifiAccessPoint?
-    @State private var manualSSID: String = ""
-    @State private var manualSecurity: String = "psk"
-    @State private var wifiPassword: String = ""
-    @State private var useManualSSID: Bool = false
+    // Wi-Fi Network Manager state
+    @State private var wifiEditorMode: WifiNetworkEditorMode?
+    @State private var wifiPendingDeletion: DPTWifiAccessPoint?
 
     public init(vm: ControllerViewModel) {
         self.vm = vm
@@ -41,7 +38,7 @@ public struct AppSettingsView: View {
                     Label("Pairing & Backup", systemImage: "key.viewfinder")
                 }
         }
-        .frame(width: 540, height: 430)
+        .frame(width: 600, height: 500)
         .onAppear {
             editingOwner = vm.ownerName
         }
@@ -55,6 +52,28 @@ public struct AppSettingsView: View {
                         showLocalPairingSheet = false
                     }
                 }
+        }
+        .sheet(item: $wifiEditorMode) { mode in
+            WifiNetworkEditorSheet(vm: vm, mode: mode)
+        }
+        .alert(
+            String(localized: "Delete Saved Wi-Fi?"),
+            isPresented: Binding(
+                get: { wifiPendingDeletion != nil },
+                set: { if !$0 { wifiPendingDeletion = nil } }
+            ),
+            presenting: wifiPendingDeletion
+        ) { ap in
+            Button("Delete", role: .destructive) {
+                let target = ap
+                wifiPendingDeletion = nil
+                Task { await vm.removeSavedWifi(ap: target) }
+            }
+            Button("Cancel", role: .cancel) {
+                wifiPendingDeletion = nil
+            }
+        } message: { ap in
+            Text("Remove “\(ap.decodedSSID)” from Sony Digital Paper?")
         }
         .alert(
             confirmPowerAction?.title ?? String(localized: "Power Control"),
@@ -196,20 +215,12 @@ public struct AppSettingsView: View {
         .formStyle(.grouped)
     }
 
-    // MARK: - Tab 3: Wi-Fi Configuration (Device APs + Fallback Host)
+    // MARK: - Tab 3: Wi-Fi Configuration (Saved Networks Manager + Nearby Scan + Fallback Host)
 
     private var wifiTab: some View {
         Form {
-            Section {
-                TextField("Wireless host or IP (default: digitalpaper.local)", text: $vm.wifiHostFallback)
-            } header: {
-                Text("Mac Wireless Fallback Address")
-            } footer: {
-                Text("When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot below (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.")
-            }
-
-            Section("Digital Paper Wi-Fi Networks") {
-                Toggle("Digital Paper Wi-Fi", isOn: Binding(
+            Section("Digital Paper Wi-Fi") {
+                Toggle("Enable Wi-Fi on Digital Paper", isOn: Binding(
                     get: { vm.wifiEnabled },
                     set: { newVal in
                         Task { await vm.toggleDeviceWifi(enabled: newVal) }
@@ -217,103 +228,222 @@ public struct AppSettingsView: View {
                 ))
                 .disabled(!vm.isConnected)
 
-                if vm.isConnected && vm.wifiEnabled {
-                    HStack {
-                        if let cur = vm.wifiCurrentState, !cur.decodedSSID.isEmpty {
-                            let stText = (cur.state == "connected") ? String(localized: "Connected") : (cur.state ?? "")
+                if !vm.isConnected {
+                    Text("Connect Digital Paper via USB or Wi-Fi first to view, add, edit, or delete saved Wi-Fi networks.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if vm.wifiEnabled {
+                    HStack(spacing: 8) {
+                        if let cur = vm.wifiCurrentState, let st = cur.state, !cur.decodedSSID.isEmpty {
+                            Image(systemName: st == "connected" ? "checkmark.circle.fill" : "dot.radiowaves.left.and.right")
+                                .foregroundStyle(st == "connected" ? .green : .orange)
+                            let stText = (st == "connected") ? String(localized: "Connected") : st
                             Text("Current AP: \(cur.decodedSSID) (\(stText))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.callout.weight(.medium))
+                            if let band = cur.frequencyBand, !band.isEmpty {
+                                Text(band.uppercased())
+                                    .font(.caption2.weight(.medium))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.primary.opacity(0.08), in: Capsule())
+                            }
                         } else {
-                            Text("Connect Digital Paper to Wi-Fi for wireless or iPhone control")
-                                .font(.caption)
+                            Image(systemName: "wifi.slash")
+                                .foregroundStyle(.secondary)
+                            Text("Not connected to a Wi-Fi network")
+                                .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
+
                         Spacer()
-                        if vm.isScanningWifi {
+
+                        if vm.isScanningWifi || vm.isSavingWifi {
                             ProgressView()
                                 .controlSize(.small)
                         }
-                        Button("Scan Networks") {
-                            Task { await vm.scanAndRefreshWifi() }
+
+                        Button {
+                            Task { await vm.refreshSavedWifiNetworks() }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
                         }
                         .controlSize(.small)
-                        .disabled(vm.isScanningWifi)
+                        .help(String(localized: "Refresh Wi-Fi status and saved list"))
+                        .disabled(vm.isScanningWifi || vm.isSavingWifi)
                     }
 
-                    if !vm.wifiAccessPoints.isEmpty {
-                        Picker("Nearby Network", selection: Binding(
-                            get: { selectedAP?.id ?? "" },
-                            set: { id in
-                                if let found = vm.wifiAccessPoints.first(where: { $0.id == id }) {
-                                    selectedAP = found
-                                    useManualSSID = false
-                                }
-                            }
-                        )) {
-                            Text("Select...").tag("")
-                            ForEach(vm.wifiAccessPoints) { ap in
-                                let suffix = (ap.state == "connected") ? String(localized: " · Connected") : ""
-                                Text("\(ap.decodedSSID) (\(ap.securityLabel))\(suffix)")
-                                    .tag(ap.id)
-                            }
-                        }
+                    if let msg = vm.wifiStatusMessage {
+                        Text(msg)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
                     }
+                }
+            }
 
-                    Toggle("Enter hidden network SSID manually", isOn: $useManualSSID)
-
-                    if useManualSSID {
-                        HStack {
-                            TextField("SSID Name", text: $manualSSID)
-                            Picker("Security", selection: $manualSecurity) {
-                                Text("WPA/WPA2").tag("psk")
-                                Text("None (Open)").tag("nonsec")
-                            }
-                            .frame(width: 150)
-                        }
-                    }
-
-                    let needsPwd = useManualSSID ? (manualSecurity != "nonsec") : (selectedAP?.requiresPassword ?? false)
-                    if needsPwd {
-                        SecureField("Wi-Fi Password", text: $wifiPassword)
-                    }
-
+            if vm.isConnected && vm.wifiEnabled {
+                Section {
                     HStack {
-                        if let msg = vm.wifiStatusMessage {
-                            Text(msg)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                        Text("\(vm.savedWifiNetworks.count) network(s) saved on Digital Paper")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
                         Spacer()
-                        if let ap = selectedAP, !useManualSSID, vm.savedWifiSSIDs.contains(ap.decodedSSID) {
-                            Button("Forget Network", role: .destructive) {
-                                Task { await vm.removeSavedWifi(ap: ap) }
-                            }
-                            .controlSize(.small)
+
+                        Button {
+                            Task { await vm.scanAndRefreshWifi() }
+                        } label: {
+                            Label("Scan Nearby", systemImage: "dot.radiowaves.left.and.right")
                         }
-                        Button("Save & Connect") {
-                            let ssid = useManualSSID ? manualSSID : (selectedAP?.decodedSSID ?? "")
-                            let sec = useManualSSID ? manualSecurity : (selectedAP?.security ?? "psk")
-                            Task {
-                                await vm.connectDeviceToWifi(ssid: ssid, security: sec, password: wifiPassword)
-                                wifiPassword = ""
-                            }
+                        .controlSize(.small)
+                        .disabled(vm.isScanningWifi || vm.isSavingWifi)
+
+                        Button {
+                            wifiEditorMode = .add()
+                        } label: {
+                            Label("Add Network...", systemImage: "plus")
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
-                        .disabled(
-                            vm.isScanningWifi ||
-                            (useManualSSID ? manualSSID.trimmingCharacters(in: .whitespaces).isEmpty : selectedAP == nil)
-                        )
+                        .disabled(vm.isSavingWifi)
+                    }
+
+                    if vm.savedWifiNetworks.isEmpty {
+                        Text("No saved Wi-Fi networks on Digital Paper yet. Click “Add Network...” to pre-save a router or iPhone Personal Hotspot.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 4)
+                    } else {
+                        ForEach(vm.savedWifiNetworks) { ap in
+                            savedWifiRow(ap)
+                        }
+                    }
+                } header: {
+                    Text("Saved Wi-Fi Networks")
+                }
+
+                if !vm.unsavedNearbyWifiNetworks.isEmpty {
+                    Section("Nearby Available Networks") {
+                        ForEach(vm.unsavedNearbyWifiNetworks) { ap in
+                            HStack(spacing: 10) {
+                                Image(systemName: ap.requiresPassword ? "lock.fill" : "wifi")
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 18)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(ap.decodedSSID)
+                                        .font(.body)
+                                    Text("\(ap.securityLabel)\(ap.frequencyBand != nil ? " · \(ap.frequencyBand!.uppercased())" : "")")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer()
+
+                                Button("Add & Connect...") {
+                                    wifiEditorMode = .add(
+                                        prefilledSSID: ap.decodedSSID,
+                                        prefilledSecurity: ap.security ?? "psk"
+                                    )
+                                }
+                                .controlSize(.small)
+                            }
+                        }
                     }
                 }
+            }
+
+            Section {
+                TextField("Wireless host or IP (default: digitalpaper.local)", text: $vm.wifiHostFallback)
+            } header: {
+                Text("Mac Wireless Fallback Address")
+            } footer: {
+                Text("When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot above (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.")
             }
         }
         .formStyle(.grouped)
         .task {
             if vm.isConnected {
                 await vm.loadWifiOverview()
+            }
+        }
+    }
+
+    private func savedWifiRow(_ ap: DPTWifiAccessPoint) -> some View {
+        let connected = vm.isWifiAPCurrentlyConnected(ap)
+        let isNearby = vm.scannedWifiNetworks.contains(where: { $0.decodedSSID == ap.decodedSSID })
+
+        return HStack(spacing: 10) {
+            Image(systemName: connected ? "wifi" : (ap.requiresPassword ? "lock.fill" : "wifi"))
+                .foregroundStyle(connected ? .green : .secondary)
+                .frame(width: 18)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(ap.decodedSSID)
+                        .font(.body.weight(connected ? .semibold : .medium))
+
+                    if connected {
+                        Text("Connected")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.green)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.green.opacity(0.14), in: Capsule())
+                    } else if isNearby {
+                        Text("In Range")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.primary.opacity(0.06), in: Capsule())
+                    }
+                }
+
+                Text("\(ap.securityLabel) · \(ap.ipModeSummary)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if !connected {
+                Button("Connect") {
+                    Task { await vm.reconnectSavedWifi(ap) }
+                }
+                .controlSize(.small)
+                .disabled(vm.isSavingWifi)
+            }
+
+            Button {
+                wifiEditorMode = .edit(ap)
+            } label: {
+                Label("Edit", systemImage: "pencil")
+            }
+            .controlSize(.small)
+            .disabled(vm.isSavingWifi)
+
+            Button(role: .destructive) {
+                wifiPendingDeletion = ap
+            } label: {
+                Image(systemName: "trash")
+            }
+            .controlSize(.small)
+            .help(String(localized: "Delete saved Wi-Fi network"))
+            .disabled(vm.isSavingWifi)
+        }
+        .contextMenu {
+            if !connected {
+                Button("Connect") {
+                    Task { await vm.reconnectSavedWifi(ap) }
+                }
+            }
+            Button("Edit Network...") {
+                wifiEditorMode = .edit(ap)
+            }
+            Divider()
+            Button("Delete Saved Network...", role: .destructive) {
+                wifiPendingDeletion = ap
             }
         }
     }

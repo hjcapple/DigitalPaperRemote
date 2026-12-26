@@ -139,9 +139,12 @@ public final class ControllerViewModel: ObservableObject {
     @Published public var showWifiSheet: Bool = false
     @Published public var wifiEnabled: Bool = false
     @Published public var wifiCurrentState: DPTWifiState?
+    @Published public var savedWifiNetworks: [DPTWifiAccessPoint] = []
+    @Published public var scannedWifiNetworks: [DPTWifiAccessPoint] = []
     @Published public var wifiAccessPoints: [DPTWifiAccessPoint] = []
     @Published public var savedWifiSSIDs: Set<String> = []
     @Published public var isScanningWifi: Bool = false
+    @Published public var isSavingWifi: Bool = false
     @Published public var wifiStatusMessage: String?
 
     // MARK: - User Preferences
@@ -848,6 +851,16 @@ public final class ControllerViewModel: ObservableObject {
 
     // MARK: - Standalone Wi-Fi Management
 
+    public func isWifiAPCurrentlyConnected(_ ap: DPTWifiAccessPoint) -> Bool {
+        guard let cur = wifiCurrentState, cur.state == "connected" else { return false }
+        return !cur.decodedSSID.isEmpty && cur.decodedSSID == ap.decodedSSID
+    }
+
+    public var unsavedNearbyWifiNetworks: [DPTWifiAccessPoint] {
+        scannedWifiNetworks.filter { !savedWifiSSIDs.contains($0.decodedSSID) && !$0.decodedSSID.isEmpty }
+    }
+
+    /// Quickly loads Wi-Fi toggle state, active connection, and saved networks (~60ms, without blocking on a radio scan).
     public func loadWifiOverview() async {
         guard isConnected else { return }
         wifiStatusMessage = nil
@@ -855,14 +868,55 @@ public final class ControllerViewModel: ObservableObject {
             let enabled = try await client.getWifiEnabled()
             self.wifiEnabled = enabled
             if enabled {
-                await scanAndRefreshWifi()
+                await refreshSavedWifiNetworks()
             } else {
-                self.wifiCurrentState = nil
-                self.wifiAccessPoints = []
+                clearCachedWifiLists()
             }
         } catch {
             wifiStatusMessage = String(localized: "Failed to read Wi-Fi status: \(error.localizedDescription)")
         }
+    }
+
+    public func refreshSavedWifiNetworks() async {
+        guard isConnected, wifiEnabled else { return }
+        async let stateTask: DPTWifiState? = try? client.getWifiState()
+        async let savedTask: [DPTWifiAccessPoint] = (try? client.listRegisteredWifiAPs()) ?? []
+        let (curState, rawSaved) = await (stateTask, savedTask)
+
+        self.wifiCurrentState = curState
+        let activeSSID = (curState?.state == "connected") ? curState?.decodedSSID : nil
+
+        let sortedSaved = rawSaved
+            .filter { !$0.decodedSSID.isEmpty }
+            .sorted { a, b in
+                let aActive = (a.decodedSSID == activeSSID)
+                let bActive = (b.decodedSSID == activeSSID)
+                if aActive != bActive { return aActive && !bActive }
+                return a.decodedSSID.localizedStandardCompare(b.decodedSSID) == .orderedAscending
+            }
+
+        self.savedWifiNetworks = sortedSaved
+        self.savedWifiSSIDs = Set(sortedSaved.map(\.decodedSSID))
+        rebuildMergedWifiList()
+    }
+
+    private func clearCachedWifiLists() {
+        wifiCurrentState = nil
+        savedWifiNetworks = []
+        scannedWifiNetworks = []
+        wifiAccessPoints = []
+        savedWifiSSIDs = []
+    }
+
+    private func rebuildMergedWifiList() {
+        var seen = Set<String>()
+        var merged: [DPTWifiAccessPoint] = []
+        for ap in savedWifiNetworks + scannedWifiNetworks {
+            let key = ap.decodedSSID
+            guard !key.isEmpty, seen.insert(key).inserted else { continue }
+            merged.append(ap)
+        }
+        wifiAccessPoints = merged
     }
 
     public func toggleDeviceWifi(enabled: Bool) async {
@@ -873,10 +927,10 @@ public final class ControllerViewModel: ObservableObject {
             try await client.setWifiEnabled(enabled)
             if enabled {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
-                await scanAndRefreshWifi()
+                await refreshSavedWifiNetworks()
+                wifiStatusMessage = String(localized: "Digital Paper Wi-Fi turned on")
             } else {
-                wifiCurrentState = nil
-                wifiAccessPoints = []
+                clearCachedWifiLists()
                 wifiStatusMessage = String(localized: "Digital Paper Wi-Fi turned off")
             }
         } catch {
@@ -889,58 +943,97 @@ public final class ControllerViewModel: ObservableObject {
         isScanningWifi = true
         defer { isScanningWifi = false }
 
-        if let cur = try? await client.getWifiState() {
-            self.wifiCurrentState = cur
-        }
-        let saved = (try? await client.listRegisteredWifiAPs()) ?? []
-        self.savedWifiSSIDs = Set(saved.map { $0.decodedSSID })
+        await refreshSavedWifiNetworks()
 
         do {
             let scanned = try await client.scanWifiAPs()
-            // Merge saved + scanned deduplicated by SSID
-            var seen = Set<String>()
-            var merged: [DPTWifiAccessPoint] = []
-            for ap in scanned + saved {
-                let key = ap.decodedSSID
-                guard !key.isEmpty, !seen.contains(key) else { continue }
-                seen.insert(key)
-                merged.append(ap)
-            }
-            self.wifiAccessPoints = merged
-            self.wifiStatusMessage = String(localized: "Scan complete: \(merged.count) networks found")
+            self.scannedWifiNetworks = scanned.filter { !$0.decodedSSID.isEmpty }
+            rebuildMergedWifiList()
+            self.wifiStatusMessage = String(localized: "Scan complete: \(self.scannedWifiNetworks.count) nearby networks found")
         } catch {
-            self.wifiAccessPoints = saved
             self.wifiStatusMessage = String(localized: "Wi-Fi scan failed: \(error.localizedDescription)")
         }
     }
 
     public func connectDeviceToWifi(ssid: String, security: String, password: String) async {
-        let cleanSSID = ssid.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isConnected, !cleanSSID.isEmpty else { return }
-        isScanningWifi = true
-        defer { isScanningWifi = false }
+        let cfg = DPTWifiAPConfiguration(ssid: ssid, security: security, password: password)
+        _ = await saveOrUpdateWifiNetwork(original: nil, config: cfg)
+    }
 
-        wifiStatusMessage = String(localized: "Connecting Digital Paper to Wi-Fi “\(cleanSSID)”...")
+    /// Creates a new saved Wi-Fi network or edits an existing one (updating password, IPv4 DHCP/Static settings,
+    /// and automatically removing the old `(ssid, security)` entry if the SSID or security mode was changed).
+    @discardableResult
+    public func saveOrUpdateWifiNetwork(
+        original: DPTWifiAccessPoint?,
+        config: DPTWifiAPConfiguration
+    ) async -> Bool {
+        let cleanSSID = config.ssid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isConnected, !cleanSSID.isEmpty else { return false }
+
+        isSavingWifi = true
+        defer { isSavingWifi = false }
+
+        var normalized = config
+        normalized.ssid = cleanSSID
+        wifiStatusMessage = String(localized: "Saving Wi-Fi “\(cleanSSID)” to Digital Paper...")
+
         do {
-            try await client.registerWifiAP(ssid: cleanSSID, security: security, password: password)
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
-            if let cur = try? await client.getWifiState() {
-                self.wifiCurrentState = cur
+            try await client.registerOrUpdateWifiAP(normalized)
+
+            if let orig = original {
+                let origSec = orig.security ?? "psk"
+                if orig.decodedSSID != cleanSSID || origSec != normalized.security {
+                    try? await client.deleteWifiAP(
+                        ssid: orig.decodedSSID,
+                        rawBase64SSID: orig.ssid,
+                        security: origSec
+                    )
+                }
             }
-            let saved = (try? await client.listRegisteredWifiAPs()) ?? []
-            self.savedWifiSSIDs = Set(saved.map { $0.decodedSSID })
-            wifiStatusMessage = String(localized: "Submitted Wi-Fi configuration for “\(cleanSSID)”")
+
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            await refreshSavedWifiNetworks()
+            wifiStatusMessage = String(localized: "Saved Wi-Fi configuration for “\(cleanSSID)”")
+            return true
         } catch {
             wifiStatusMessage = String(localized: "Failed to configure Wi-Fi: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// Reconnects to an already-saved Wi-Fi network using its stored password (`passwd = ""`) and saved IPv4 settings.
+    public func reconnectSavedWifi(_ ap: DPTWifiAccessPoint) async {
+        guard isConnected else { return }
+        isSavingWifi = true
+        defer { isSavingWifi = false }
+
+        let cfg = DPTWifiAPConfiguration(from: ap)
+        wifiStatusMessage = String(localized: "Connecting Digital Paper to Wi-Fi “\(ap.decodedSSID)”...")
+        do {
+            try await client.registerOrUpdateWifiAP(cfg)
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            await refreshSavedWifiNetworks()
+            if isWifiAPCurrentlyConnected(ap) {
+                wifiStatusMessage = String(localized: "Connected to “\(ap.decodedSSID)”")
+            } else {
+                wifiStatusMessage = String(localized: "Submitted connection request for “\(ap.decodedSSID)”")
+            }
+        } catch {
+            wifiStatusMessage = String(localized: "Failed to connect Wi-Fi: \(error.localizedDescription)")
         }
     }
 
     public func removeSavedWifi(ap: DPTWifiAccessPoint) async {
         guard isConnected else { return }
+        let targetSSID = ap.decodedSSID
+        let sec = ap.security ?? "psk"
         do {
-            try await client.deleteWifiAP(ssid: ap.decodedSSID, security: ap.security ?? "psk")
-            wifiStatusMessage = String(localized: "Removed saved network “\(ap.decodedSSID)”")
-            await scanAndRefreshWifi()
+            try await client.deleteWifiAP(ssid: targetSSID, rawBase64SSID: ap.ssid, security: sec)
+            savedWifiNetworks.removeAll { $0.id == ap.id }
+            savedWifiSSIDs = Set(savedWifiNetworks.map(\.decodedSSID))
+            rebuildMergedWifiList()
+            wifiStatusMessage = String(localized: "Removed saved network “\(targetSSID)”")
+            await refreshSavedWifiNetworks()
         } catch {
             wifiStatusMessage = String(localized: "Delete failed: \(error.localizedDescription)")
         }

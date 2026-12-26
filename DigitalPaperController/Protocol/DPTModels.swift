@@ -256,6 +256,52 @@ public struct DPTWifiAPListResponse: Codable, Sendable {
     public let aplist: [DPTWifiAccessPoint]?
 }
 
+public struct DPTWifiAPConfiguration: Sendable, Equatable {
+    public var ssid: String
+    public var security: String
+    public var password: String
+    public var dhcp: Bool
+    public var staticAddress: String
+    public var networkMask: String
+    public var gateway: String
+    public var dns1: String
+    public var dns2: String
+
+    public init(
+        ssid: String = "",
+        security: String = "psk",
+        password: String = "",
+        dhcp: Bool = true,
+        staticAddress: String = "",
+        networkMask: String = "24",
+        gateway: String = "",
+        dns1: String = "",
+        dns2: String = ""
+    ) {
+        self.ssid = ssid
+        self.security = security
+        self.password = password
+        self.dhcp = dhcp
+        self.staticAddress = staticAddress
+        self.networkMask = networkMask
+        self.gateway = gateway
+        self.dns1 = dns1
+        self.dns2 = dns2
+    }
+
+    public init(from existing: DPTWifiAccessPoint) {
+        self.ssid = existing.decodedSSID
+        self.security = existing.security ?? "psk"
+        self.password = ""
+        self.dhcp = existing.dhcp
+        self.staticAddress = existing.staticAddress ?? ""
+        self.networkMask = (existing.networkMask?.isEmpty == false) ? existing.networkMask! : "24"
+        self.gateway = existing.gateway ?? ""
+        self.dns1 = existing.dns1 ?? ""
+        self.dns2 = existing.dns2 ?? ""
+    }
+}
+
 public struct DPTWifiAccessPoint: Codable, Identifiable, Equatable, Sendable {
     public var id: String { "\(decodedSSID)-\(security ?? "nonsec")" }
 
@@ -264,6 +310,13 @@ public struct DPTWifiAccessPoint: Codable, Identifiable, Equatable, Sendable {
     public let state: String?
     public let frequencyBand: String?
     public let rssiLevel: String?
+    public let dhcp: Bool
+    public let staticAddress: String?
+    public let gateway: String?
+    public let networkMask: String?
+    public let dns1: String?
+    public let dns2: String?
+    public let proxy: Bool
 
     enum CodingKeys: String, CodingKey {
         case ssid
@@ -271,6 +324,61 @@ public struct DPTWifiAccessPoint: Codable, Identifiable, Equatable, Sendable {
         case state
         case frequencyBand = "frequency_band"
         case rssiLevel = "rssi_level"
+        case dhcp
+        case staticAddress = "static_address"
+        case gateway
+        case networkMask = "network_mask"
+        case dns1
+        case dns2
+        case proxy
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.ssid = (try? c.decode(String.self, forKey: .ssid)) ?? ""
+        self.security = try? c.decodeIfPresent(String.self, forKey: .security)
+        self.state = try? c.decodeIfPresent(String.self, forKey: .state)
+        self.frequencyBand = try? c.decodeIfPresent(String.self, forKey: .frequencyBand)
+        self.rssiLevel = try? c.decodeIfPresent(String.self, forKey: .rssiLevel)
+        self.dhcp = Self.decodeFlexibleBool(from: c, forKey: .dhcp, defaultValue: true)
+        self.staticAddress = try? c.decodeIfPresent(String.self, forKey: .staticAddress)
+        self.gateway = try? c.decodeIfPresent(String.self, forKey: .gateway)
+        self.networkMask = try? c.decodeIfPresent(String.self, forKey: .networkMask)
+        self.dns1 = try? c.decodeIfPresent(String.self, forKey: .dns1)
+        self.dns2 = try? c.decodeIfPresent(String.self, forKey: .dns2)
+        self.proxy = Self.decodeFlexibleBool(from: c, forKey: .proxy, defaultValue: false)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(ssid, forKey: .ssid)
+        try c.encodeIfPresent(security, forKey: .security)
+        try c.encodeIfPresent(state, forKey: .state)
+        try c.encodeIfPresent(frequencyBand, forKey: .frequencyBand)
+        try c.encodeIfPresent(rssiLevel, forKey: .rssiLevel)
+        try c.encode(dhcp ? "true" : "false", forKey: .dhcp)
+        try c.encodeIfPresent(staticAddress, forKey: .staticAddress)
+        try c.encodeIfPresent(gateway, forKey: .gateway)
+        try c.encodeIfPresent(networkMask, forKey: .networkMask)
+        try c.encodeIfPresent(dns1, forKey: .dns1)
+        try c.encodeIfPresent(dns2, forKey: .dns2)
+        try c.encode(proxy ? "true" : "false", forKey: .proxy)
+    }
+
+    private static func decodeFlexibleBool(
+        from container: KeyedDecodingContainer<CodingKeys>,
+        forKey key: CodingKeys,
+        defaultValue: Bool
+    ) -> Bool {
+        if let str = try? container.decodeIfPresent(String.self, forKey: key) {
+            let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if trimmed == "true" || trimmed == "1" { return true }
+            if trimmed == "false" || trimmed == "0" { return false }
+        }
+        if let flag = try? container.decodeIfPresent(Bool.self, forKey: key) {
+            return flag
+        }
+        return defaultValue
     }
 
     public var decodedSSID: String {
@@ -289,6 +397,16 @@ public struct DPTWifiAccessPoint: Codable, Identifiable, Equatable, Sendable {
         case "eap": return String(localized: "WPA2 Enterprise (802.1X)")
         default: return security ?? ""
         }
+    }
+
+    public var ipModeSummary: String {
+        if dhcp {
+            return "DHCP"
+        }
+        if let ip = staticAddress, !ip.isEmpty {
+            return String(localized: "Static IP \(ip)")
+        }
+        return String(localized: "Static IP")
     }
 
     public static func decodeBase64SSID(_ raw: String) -> String {

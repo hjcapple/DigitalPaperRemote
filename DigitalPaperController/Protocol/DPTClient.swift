@@ -326,20 +326,30 @@ public actor DPTClient {
     }
 
     public func registerWifiAP(ssid: String, security: String, password: String) async throws {
-        let b64SSID = (ssid.data(using: .utf8) ?? Data()).base64EncodedString()
+        try await registerOrUpdateWifiAP(
+            DPTWifiAPConfiguration(ssid: ssid, security: security, password: password)
+        )
+    }
+
+    /// Registers a new Wi-Fi network or updates an existing saved Wi-Fi network on Digital Paper.
+    /// Per Sony's `/system/controls/wifi_accesspoints/register` specification, passing an empty `password` (`""`)
+    /// when updating an already-registered `(ssid, security)` preserves its existing saved password unchanged.
+    public func registerOrUpdateWifiAP(_ config: DPTWifiAPConfiguration) async throws {
+        let cleanSSID = config.ssid.trimmingCharacters(in: .whitespacesAndNewlines)
+        let b64SSID = (cleanSSID.data(using: .utf8) ?? Data()).base64EncodedString()
         var payload: [String: String] = [
             "ssid": b64SSID,
-            "security": security,
-            "dhcp": "true",
-            "static_address": "",
-            "gateway": "",
-            "network_mask": "",
-            "dns1": "",
-            "dns2": "",
+            "security": config.security,
+            "dhcp": config.dhcp ? "true" : "false",
+            "static_address": config.dhcp ? "" : config.staticAddress.trimmingCharacters(in: .whitespacesAndNewlines),
+            "gateway": config.dhcp ? "" : config.gateway.trimmingCharacters(in: .whitespacesAndNewlines),
+            "network_mask": config.dhcp ? "" : Self.normalizePrefixLength(config.networkMask),
+            "dns1": config.dhcp ? "" : config.dns1.trimmingCharacters(in: .whitespacesAndNewlines),
+            "dns2": config.dhcp ? "" : config.dns2.trimmingCharacters(in: .whitespacesAndNewlines),
             "proxy": "false"
         ]
-        if security != "nonsec" {
-            payload["passwd"] = password
+        if config.security != "nonsec" {
+            payload["passwd"] = config.password
         }
         let body = try JSONSerialization.data(withJSONObject: payload)
         _ = try await checkedRequest(
@@ -351,15 +361,46 @@ public actor DPTClient {
         )
     }
 
-    public func deleteWifiAP(ssid: String, security: String) async throws {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove(charactersIn: "/")
-        let encodedSSID = ssid.addingPercentEncoding(withAllowedCharacters: allowed) ?? ssid
-        _ = try await checkedRequest(
-            useHTTPS: true,
-            method: "DELETE",
-            path: "/system/configs/wifi_accesspoints/\(encodedSSID)/\(security)"
-        )
+    public func deleteWifiAP(ssid: String, rawBase64SSID: String? = nil, security: String) async throws {
+        let encodedSSID = Self.encodeURIComponent(ssid)
+        do {
+            _ = try await checkedRequest(
+                useHTTPS: true,
+                method: "DELETE",
+                path: "/system/configs/wifi_accesspoints/\(encodedSSID)/\(security)"
+            )
+        } catch let DPTClientError.httpError(status, _, _) where status == 404 {
+            if let raw = rawBase64SSID, !raw.isEmpty, raw != ssid {
+                let encodedRaw = Self.encodeURIComponent(raw)
+                _ = try await checkedRequest(
+                    useHTTPS: true,
+                    method: "DELETE",
+                    path: "/system/configs/wifi_accesspoints/\(encodedRaw)/\(security)"
+                )
+                return
+            }
+            throw DPTClientError.httpError(status: 404, path: "/system/configs/wifi_accesspoints/\(encodedSSID)/\(security)", message: "Not Found")
+        }
+    }
+
+    private static func encodeURIComponent(_ value: String) -> String {
+        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
+        return value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? value
+    }
+
+    /// Accepts either a CIDR prefix length (`"24"`) or a dotted IPv4 subnet mask (`"255.255.255.0"`) and returns `"0"`..`"32"`.
+    private static func normalizePrefixLength(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let prefix = Int(trimmed), (0...32).contains(prefix) {
+            return String(prefix)
+        }
+        let parts = trimmed.split(separator: ".").compactMap { UInt8($0) }
+        if parts.count == 4 {
+            let mask = (UInt32(parts[0]) << 24) | (UInt32(parts[1]) << 16) | (UInt32(parts[2]) << 8) | UInt32(parts[3])
+            let leadingOnes = (~mask).leadingZeroBitCount
+            return String(min(32, max(0, leadingOnes)))
+        }
+        return trimmed.isEmpty ? "24" : trimmed
     }
 
     // MARK: - Remote Power Control APIs
