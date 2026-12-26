@@ -30,7 +30,6 @@ public enum iOSDocumentPicker {
         onPicked: @escaping ([URL]) -> Void
     ) {
         Task { @MainActor in
-            // Allow any closing toolbar Menu / context transition to finish cleanly
             try? await Task.sleep(nanoseconds: 140_000_000)
 
             var attempts = 0
@@ -89,11 +88,72 @@ public enum iOSDocumentPicker {
     }
 }
 
+/// Top-level iPhone root view using idiomatic iOS bottom TabView (`书库` | `设置`),
+/// keeping the Book Library and Reader menus flat and uncluttered.
+public struct iOSMainTabView: View {
+    public enum Tab: Hashable {
+        case library
+        case settings
+    }
+
+    @ObservedObject var vm: ControllerViewModel
+    @State private var selectedTab: Tab = .library
+
+    public init(vm: ControllerViewModel) {
+        self.vm = vm
+    }
+
+    public var body: some View {
+        TabView(selection: $selectedTab) {
+            iOSLibraryView(
+                vm: vm,
+                onSwitchToSettingsTab: { selectedTab = .settings }
+            )
+            .tabItem {
+                Label("书库", systemImage: "books.vertical.fill")
+            }
+            .tag(Tab.library)
+
+            iOSSettingsView(vm: vm, isModalSheet: false)
+                .tabItem {
+                    Label("设置", systemImage: "gearshape.fill")
+                }
+                .tag(Tab.settings)
+        }
+        .sheet(isPresented: $vm.showPairingSheet) {
+            PairingSheetView(vm: vm)
+        }
+        .sheet(isPresented: $vm.showWifiSheet) {
+            NavigationStack {
+                ScrollView {
+                    WifiSetupSheetView(vm: vm)
+                }
+            }
+        }
+        .alert(
+            vm.pendingPowerAction?.title ?? "电源控制",
+            isPresented: Binding(
+                get: { vm.pendingPowerAction != nil },
+                set: { if !$0 { vm.pendingPowerAction = nil } }
+            ),
+            presenting: vm.pendingPowerAction
+        ) { action in
+            Button(action.title, role: action == .shutdown ? .destructive : nil) {
+                Task { await vm.performPowerAction(action) }
+                vm.pendingPowerAction = nil
+            }
+            Button("取消", role: .cancel) { vm.pendingPowerAction = nil }
+        } message: { action in
+            Text(action.confirmationMessage)
+        }
+    }
+}
+
 public struct iOSLibraryView: View {
     @ObservedObject var vm: ControllerViewModel
+    var onSwitchToSettingsTab: () -> Void
 
     @State private var showReader: Bool = false
-    @State private var showSettingsSheet: Bool = false
     @State private var shareItem: ShareableURLItem?
     @State private var showNotConnectedImportAlert: Bool = false
 
@@ -106,8 +166,9 @@ public struct iOSLibraryView: View {
     @State private var renameInput: String = ""
     @State private var entryPendingMove: DPTEntry?
 
-    public init(vm: ControllerViewModel) {
+    public init(vm: ControllerViewModel, onSwitchToSettingsTab: @escaping () -> Void = {}) {
         self.vm = vm
+        self.onSwitchToSettingsTab = onSwitchToSettingsTab
     }
 
     public var body: some View {
@@ -141,7 +202,6 @@ public struct iOSLibraryView: View {
                 }
                 .listStyle(.insetGrouped)
 
-                // Visible progress HUD while uploading/downloading PDF over Wi-Fi
                 if vm.isBusyDocumentOp {
                     ZStack {
                         Color.black.opacity(0.22)
@@ -161,7 +221,7 @@ public struct iOSLibraryView: View {
                     }
                 }
             }
-            .navigationTitle("电子纸书库")
+            .navigationTitle("书库")
             .searchable(text: $vm.searchQuery, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索书名或文件夹")
             .refreshable {
                 if vm.isConnected {
@@ -172,12 +232,14 @@ public struct iOSLibraryView: View {
             }
             .navigationDestination(isPresented: $showReader) {
                 iOSReaderView(vm: vm)
+                    .toolbar(.hidden, for: .tabBar)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     connectionBadgeButton
                 }
 
+                // Clean, flat Book Library actions only (no device/power/pairing clutter!)
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
                         triggerPDFImportFlow()
@@ -189,12 +251,6 @@ public struct iOSLibraryView: View {
                     .accessibilityLabel("导入 PDF 书籍")
 
                     Menu {
-                        Button {
-                            triggerPDFImportFlow()
-                        } label: {
-                            Label("从手机导入 PDF 并打开...", systemImage: "doc.badge.plus")
-                        }
-
                         Button {
                             if vm.isConnected {
                                 newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
@@ -209,69 +265,21 @@ public struct iOSLibraryView: View {
 
                         Divider()
 
-                        Section("排序方式") {
-                            Picker("排序方式", selection: $vm.librarySortOrder) {
-                                ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
-                                    Text(order.label).tag(order)
-                                }
-                            }
-                        }
-
-                        Section("设备与配对") {
+                        // Inline single-level sort items (no nested Picker submenu!)
+                        ForEach(ControllerViewModel.LibrarySortOrder.allCases) { order in
                             Button {
-                                showSettingsSheet = true
+                                vm.librarySortOrder = order
                             } label: {
-                                Label("连接、防休眠与偏好设置...", systemImage: "gearshape")
-                            }
-
-                            Button {
-                                Task { await vm.openPairingWizard() }
-                            } label: {
-                                Label("PIN 码独立配对...", systemImage: "link.badge.plus")
-                            }
-
-                            Button {
-                                triggerKeyImportFlow()
-                            } label: {
-                                Label("导入 .dptkey 密钥备份...", systemImage: "key.fill")
-                            }
-                        }
-
-                        if vm.isConnected {
-                            Section("远程电源控制") {
-                                Button {
-                                    vm.pendingPowerAction = .sleep
-                                } label: {
-                                    Label("立即休眠电子纸...", systemImage: "moon.zzz")
-                                }
-                                Button {
-                                    vm.pendingPowerAction = .reboot
-                                } label: {
-                                    Label("重启电子纸...", systemImage: "arrow.triangle.2.circlepath.circle")
-                                }
-                                Button(role: .destructive) {
-                                    vm.pendingPowerAction = .shutdown
-                                } label: {
-                                    Label("彻底关闭电源...", systemImage: "power")
+                                if vm.librarySortOrder == order {
+                                    Label(order.label, systemImage: "checkmark")
+                                } else {
+                                    Text(order.label)
                                 }
                             }
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                             .font(.system(size: 18))
-                    }
-                }
-            }
-            .sheet(isPresented: $showSettingsSheet) {
-                iOSSettingsView(vm: vm)
-            }
-            .sheet(isPresented: $vm.showPairingSheet) {
-                PairingSheetView(vm: vm)
-            }
-            .sheet(isPresented: $vm.showWifiSheet) {
-                NavigationStack {
-                    ScrollView {
-                        WifiSetupSheetView(vm: vm)
                     }
                 }
             }
@@ -282,15 +290,15 @@ public struct iOSLibraryView: View {
                 iOSActivityShareSheet(items: [item.url])
             }
             .alert("尚未连接到电子纸", isPresented: $showNotConnectedImportAlert) {
-                Button("立即连接") {
+                Button("立即重连") {
                     Task { await vm.connectAutomatically() }
                 }
-                Button("设置 IP / 配对") {
-                    showSettingsSheet = true
+                Button("前往设置") {
+                    onSwitchToSettingsTab()
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("请先确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且已配对，然后再导入书籍或创建文件夹。")
+                Text("请先确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且已完成配对。")
             }
             .confirmationDialog(
                 entryPendingDeletion?.isFolder == true
@@ -307,22 +315,6 @@ public struct iOSLibraryView: View {
                     entryPendingDeletion = nil
                 }
                 Button("取消", role: .cancel) { entryPendingDeletion = nil }
-            }
-            .alert(
-                vm.pendingPowerAction?.title ?? "电源控制",
-                isPresented: Binding(
-                    get: { vm.pendingPowerAction != nil },
-                    set: { if !$0 { vm.pendingPowerAction = nil } }
-                ),
-                presenting: vm.pendingPowerAction
-            ) { action in
-                Button(action.title, role: action == .shutdown ? .destructive : nil) {
-                    Task { await vm.performPowerAction(action) }
-                    vm.pendingPowerAction = nil
-                }
-                Button("取消", role: .cancel) { vm.pendingPowerAction = nil }
-            } message: { action in
-                Text(action.confirmationMessage)
             }
             .alert("新建文件夹", isPresented: $showNewFolderAlert) {
                 TextField("文件夹名称", text: $newFolderNameInput)
@@ -376,14 +368,6 @@ public struct iOSLibraryView: View {
         }
     }
 
-    private func triggerKeyImportFlow() {
-        iOSDocumentPicker.present(contentTypes: [.data, .json, .item], allowsMultipleSelection: false) { urls in
-            if let first = urls.first {
-                vm.importBackupFromSecurityScopedURL(first)
-            }
-        }
-    }
-
     // MARK: - Top Connection & Now Reading Section
 
     @ViewBuilder
@@ -408,7 +392,7 @@ public struct iOSLibraryView: View {
                             }
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("正在电子纸上阅读 · 点击进入翻页遥控")
+                                Text("正在电子纸上阅读 · 点击继续翻页")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Color.accentColor)
                                 Text(vm.windowDisplayTitle)
@@ -445,31 +429,19 @@ public struct iOSLibraryView: View {
                             .font(.subheadline.weight(.medium))
                     }
 
-                    Text("请确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 网络且电子纸处于唤醒状态。首次在手机上使用可点「PIN 配对」或直接导入 Mac 备份的 .dptkey 文件。")
+                    Text("请确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且电子纸处于唤醒状态；首次连接可在底部「设置」中完成配对或导入密钥。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
                     HStack(spacing: 10) {
-                        Button("重连") {
+                        Button("重连 Wi-Fi") {
                             Task { await vm.connectAutomatically() }
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
 
-                        Button("PIN 配对") {
-                            Task { await vm.openPairingWizard() }
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-
-                        Button("导入密钥") {
-                            triggerKeyImportFlow()
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-
-                        Button("设 IP") {
-                            showSettingsSheet = true
+                        Button("前往设置与配对") {
+                            onSwitchToSettingsTab()
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -745,7 +717,7 @@ public struct iOSLibraryView: View {
     private var connectionBadgeButton: some View {
         Button {
             if vm.isConnected {
-                showSettingsSheet = true
+                onSwitchToSettingsTab()
             } else {
                 Task { await vm.connectAutomatically() }
             }

@@ -196,7 +196,7 @@ struct DigitalPaperControllerApp: App {
         }
         #else
         WindowGroup {
-            iOSLibraryView(vm: viewModel)
+            iOSMainTabView(vm: viewModel)
                 .onAppear {
                     viewModel.start()
                 }

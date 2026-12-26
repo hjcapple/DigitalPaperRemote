@@ -6,6 +6,7 @@ public struct iOSReaderView: View {
     @ObservedObject var vm: ControllerViewModel
 
     @State private var showTOCSheet: Bool = false
+    @State private var showSettingsSheet: Bool = false
     @State private var showJumpAlert: Bool = false
     @State private var jumpPageInput: String = ""
     @State private var shareItem: ShareableURLItem?
@@ -56,6 +57,7 @@ public struct iOSReaderView: View {
                 }
                 .accessibilityLabel("章节目录")
 
+                // Clean single-level menu (zero nested submenus!)
                 Menu {
                     Button {
                         Task { await vm.refreshScreenImage() }
@@ -71,38 +73,27 @@ public struct iOSReaderView: View {
                             }
                         }
                     } label: {
-                        Label("保存 / 分享高清 PNG 截图...", systemImage: "camera")
+                        Label("保存 / 分享高清截图...", systemImage: "camera")
                     }
                     .disabled(!vm.isConnected)
 
                     Divider()
 
-                    Picker("翻页方向", selection: $vm.readingDirection) {
-                        ForEach(ReadingDirection.allCases) { dir in
-                            Text(dir.label).tag(dir)
-                        }
+                    Button {
+                        vm.readingDirection = (vm.readingDirection == .leftToRight) ? .rightToLeft : .leftToRight
+                    } label: {
+                        Label(
+                            vm.readingDirection == .leftToRight ? "切换为日漫方向 (点左下一页)" : "切换为常规方向 (点右下一页)",
+                            systemImage: "arrow.left.arrow.right"
+                        )
                     }
-
-                    Picker("单次步长", selection: $vm.pageStep) {
-                        Text("单页 (1 页)").tag(1)
-                        Text("跨双页 (2 页)").tag(2)
-                        Text("快翻 (5 页)").tag(5)
-                    }
-
-                    Toggle("阅读时保持手机屏幕常亮", isOn: Binding(
-                        get: { vm.keepPhoneAwakeInReader },
-                        set: { newVal in
-                            vm.keepPhoneAwakeInReader = newVal
-                            UIApplication.shared.isIdleTimerDisabled = newVal
-                        }
-                    ))
 
                     Divider()
 
-                    Menu("电子纸远程电源") {
-                        Button("立即休眠...") { vm.pendingPowerAction = .sleep }
-                        Button("重启电子纸...") { vm.pendingPowerAction = .reboot }
-                        Button("彻底关机...", role: .destructive) { vm.pendingPowerAction = .shutdown }
+                    Button {
+                        showSettingsSheet = true
+                    } label: {
+                        Label("阅读与设备设置...", systemImage: "gearshape")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -111,6 +102,9 @@ public struct iOSReaderView: View {
         }
         .sheet(isPresented: $showTOCSheet) {
             iOSTOCSheetView(vm: vm)
+        }
+        .sheet(isPresented: $showSettingsSheet) {
+            iOSSettingsView(vm: vm, isModalSheet: true)
         }
         .sheet(item: $shareItem) { item in
             iOSActivityShareSheet(items: [item.url])
@@ -149,7 +143,7 @@ public struct iOSReaderView: View {
         }
     }
 
-    // MARK: - Interactive Touch Surface (Tap Left/Right + Swipe + Pinch Zoom)
+    // MARK: - Interactive Touch Surface
 
     private var interactivePageCanvas: some View {
         GeometryReader { geo in
@@ -171,7 +165,6 @@ public struct iOSReaderView: View {
                         .padding(16)
                 }
 
-                // Subtle small pill badge on tap/swipe (zero full-page flash!)
                 HStack {
                     edgePill(title: leftBadgeTitle, isLeft: true, isVisible: vm.clickFlash == .left)
                         .padding(.leading, 14)
@@ -181,7 +174,6 @@ public struct iOSReaderView: View {
                 }
                 .allowsHitTesting(false)
 
-                // Quiet corner sync spinner
                 if vm.isRefreshingScreen {
                     VStack {
                         HStack {
@@ -198,7 +190,6 @@ public struct iOSReaderView: View {
                 }
             }
             .contentShape(Rectangle())
-            // Double-tap resets zoom (or zooms to 2x if inspecting small text)
             .onTapGesture(count: 2) {
                 guard vm.autoMirrorScreen, vm.screenImage != nil else { return }
                 withAnimation(.spring(duration: 0.25)) {
@@ -213,7 +204,6 @@ public struct iOSReaderView: View {
                     }
                 }
             }
-            // Single-tap left/right zone turns page (when not zoomed in)
             .simultaneousGesture(
                 SpatialTapGesture()
                     .onEnded { value in
@@ -224,7 +214,6 @@ public struct iOSReaderView: View {
                         vm.handleCanvasLeftClick(normalizedX: normX)
                     }
             )
-            // Horizontal swipe turns page (or pans when zoomed in)
             .gesture(
                 DragGesture(minimumDistance: 28)
                     .onChanged { value in
@@ -259,7 +248,6 @@ public struct iOSReaderView: View {
                         }
                     }
             )
-            // Pinch-to-zoom on mirrored page image
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
@@ -317,7 +305,7 @@ public struct iOSReaderView: View {
                      : "日漫模式 · 轻点左半屏：下一页  ·  轻点右半屏：上一页")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
-                Text("同样支持左右滑动手势翻页；点右上角眼睛图标可随时开启画面同步")
+                Text("支持左右滑动手势翻页；点右上角眼睛图标开启画面同步")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
