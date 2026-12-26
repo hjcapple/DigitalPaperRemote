@@ -218,6 +218,7 @@ public struct MainWindowView: View {
             }
         }
 
+        // Group 1: Screen Mirror, Refresh & Capture (3 items)
         ToolbarItemGroup(placement: .primaryAction) {
             Toggle(isOn: $vm.autoMirrorScreen) {
                 Label(
@@ -242,7 +243,14 @@ public struct MainWindowView: View {
             }
             .disabled(!vm.isConnected)
             .help("保存 1650×2200 无损 PNG 截图到 Mac (⇧⌘S)")
+        }
 
+        if #available(macOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+
+        // Group 2: Reading Auxiliary Panels (Mini Floating Remote & Book TOC)
+        ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 onToggleMiniRemote()
             } label: {
@@ -254,7 +262,14 @@ public struct MainWindowView: View {
                 Label("目录", systemImage: "list.bullet.indent")
             }
             .help("在阅读区右侧展开/收起当前书籍的章节目录 (⌘T)")
+        }
 
+        if #available(macOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+
+        // Group 3: Global Settings
+        ToolbarItem(placement: .primaryAction) {
             SettingsLink {
                 Label("设置", systemImage: "gearshape")
             }

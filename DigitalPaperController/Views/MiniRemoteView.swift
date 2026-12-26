@@ -2,10 +2,11 @@
 import AppKit
 import SwiftUI
 
-/// Non-activating Always-on-Top floating mini remote so the user can click to turn E-Ink pages
-/// while typing notes or reading code in another Mac app without losing keyboard focus!
+/// Compact, fixed-size Always-on-Top non-activating page-turner pad (`220 × 98`),
+/// allowing single-click page turning while working in another Mac app without stealing keyboard focus.
 @MainActor
 public final class MiniRemoteWindowController {
+    private static let fixedSize = NSSize(width: 220, height: 98)
     private var panel: NSPanel?
     private weak var viewModel: ControllerViewModel?
 
@@ -29,18 +30,23 @@ public final class MiniRemoteWindowController {
         guard let vm = viewModel else { return }
         if panel == nil {
             let p = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 340, height: 205),
-                styleMask: [.titled, .closable, .utilityWindow, .nonactivatingPanel, .resizable],
+                contentRect: NSRect(origin: .zero, size: Self.fixedSize),
+                styleMask: [.titled, .closable, .utilityWindow, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
             )
-            p.title = "电子纸悬浮翻页器 (置顶免切焦点)"
+            p.title = "翻页器"
             p.level = .floating
             p.isFloatingPanel = true
             p.hidesOnDeactivate = false
+            p.isRestorable = false
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            p.minSize = NSSize(width: 280, height: 180)
-            p.contentView = NSHostingView(rootView: MiniRemoteView(vm: vm))
+            p.contentMinSize = Self.fixedSize
+            p.contentMaxSize = Self.fixedSize
+            p.contentView = NSHostingView(
+                rootView: MiniRemoteView(vm: vm)
+                    .frame(width: Self.fixedSize.width, height: Self.fixedSize.height)
+            )
             p.center()
             self.panel = p
         }
@@ -56,26 +62,23 @@ public struct MiniRemoteView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Circle()
                     .fill(vm.isConnected ? Color.green : Color.orange)
-                    .frame(width: 8, height: 8)
-                Text(vm.activeDocumentTitle)
-                    .font(.caption.weight(.medium))
+                    .frame(width: 7, height: 7)
+                Text(vm.windowDisplayTitle)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Spacer()
-                Text("\(vm.currentPage) / \(vm.totalPages)")
-                    .font(.system(.caption, design: .rounded).weight(.bold))
-                    .monospacedDigit()
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(Color.accentColor.opacity(0.14), in: Capsule())
+                Spacer(minLength: 4)
+                Text("\(vm.currentPage)/\(vm.totalPages)")
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
 
-            // Huge dual click pads
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     if vm.readingDirection == .leftToRight {
                         vm.previousPage()
@@ -83,17 +86,16 @@ public struct MiniRemoteView: View {
                         vm.nextPage()
                     }
                 } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: "chevron.left.circle.fill")
-                            .font(.system(size: 24))
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 13, weight: .bold))
                         Text(vm.readingDirection == .leftToRight ? "上一页" : "下一页")
-                            .font(.headline)
+                            .font(.subheadline.weight(.semibold))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.bordered)
-                .tint(.secondary)
 
                 Button {
                     if vm.readingDirection == .leftToRight {
@@ -102,11 +104,11 @@ public struct MiniRemoteView: View {
                         vm.previousPage()
                     }
                 } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: "chevron.right.circle.fill")
-                            .font(.system(size: 28))
+                    HStack(spacing: 4) {
                         Text(vm.readingDirection == .leftToRight ? "下一页" : "上一页")
-                            .font(.headline)
+                            .font(.subheadline.weight(.semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .bold))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
@@ -114,27 +116,8 @@ public struct MiniRemoteView: View {
                 .buttonStyle(.borderedProminent)
             }
             .frame(maxHeight: .infinity)
-
-            HStack(spacing: 8) {
-                Button("-10") { vm.stepPage(by: -10) }
-                    .controlSize(.small)
-                Button("首页") { vm.firstPage() }
-                    .controlSize(.small)
-                Spacer()
-                if let ms = vm.lastActionLatencyMs {
-                    Text("\(ms) ms")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                Spacer()
-                Button("末页") { vm.lastPage() }
-                    .controlSize(.small)
-                Button("+10") { vm.stepPage(by: 10) }
-                    .controlSize(.small)
-            }
         }
-        .padding(12)
+        .padding(10)
     }
 }
 #endif
