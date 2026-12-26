@@ -5,14 +5,30 @@ import AppKit
 #endif
 
 #if os(macOS)
+private enum PendingExternalItem {
+    case stagedPDF(URL)
+    case keyBackup(URL)
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var keyMonitor: Any?
-    weak var viewModel: ControllerViewModel?
+    weak var viewModel: ControllerViewModel? {
+        didSet {
+            flushPendingExternalItemsIfNeeded()
+        }
+    }
+
+    private var pendingExternalItems: [PendingExternalItem] = []
+    private var recentlyHandledPaths: [String: Date] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+
+        DPTMacPDFPrintService.syncOnAppLaunch()
+        viewModel?.refreshMacPDFPrintServiceStatus()
+        consumeCommandLinePrintArguments()
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let vm = self.viewModel else { return event }
@@ -53,6 +69,86 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        viewModel?.refreshMacPDFPrintServiceStatus()
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        receiveExternalURLs(urls)
+    }
+
+    func receiveExternalURLs(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        NSApp.activate(ignoringOtherApps: true)
+
+        let now = Date()
+        recentlyHandledPaths = recentlyHandledPaths.filter { now.timeIntervalSince($0.value) < 3.0 }
+
+        var newItems: [PendingExternalItem] = []
+        for url in urls where url.isFileURL {
+            let key = url.standardizedFileURL.path
+            if let prev = recentlyHandledPaths[key], now.timeIntervalSince(prev) < 3.0 {
+                continue
+            }
+            recentlyHandledPaths[key] = now
+
+            if let stagedPDF = DPTIncomingPDFStager.stagePDF(from: url) {
+                newItems.append(.stagedPDF(stagedPDF))
+            } else {
+                newItems.append(.keyBackup(url))
+            }
+        }
+
+        guard !newItems.isEmpty else { return }
+        pendingExternalItems.append(contentsOf: newItems)
+        flushPendingExternalItemsIfNeeded()
+    }
+
+    private func flushPendingExternalItemsIfNeeded() {
+        guard let vm = viewModel, !pendingExternalItems.isEmpty else { return }
+        let items = pendingExternalItems
+        pendingExternalItems.removeAll()
+
+        var stagedPDFs: [URL] = []
+        for item in items {
+            switch item {
+            case .stagedPDF(let pdfURL):
+                stagedPDFs.append(pdfURL)
+            case .keyBackup(let backupURL):
+                vm.importBackupFromSecurityScopedURL(backupURL)
+            }
+        }
+
+        if !stagedPDFs.isEmpty {
+            Task {
+                await vm.enqueueStagedPDFs(stagedPDFs)
+            }
+        }
+    }
+
+    private func consumeCommandLinePrintArguments() {
+        let args = CommandLine.arguments
+        guard args.count > 1 else { return }
+        var urls: [URL] = []
+        var i = 1
+        while i < args.count {
+            let arg = args[i]
+            if arg == "--print", i + 1 < args.count {
+                urls.append(URL(fileURLWithPath: args[i + 1]))
+                i += 2
+                continue
+            }
+            if !arg.hasPrefix("-"), arg.lowercased().hasSuffix(".pdf"),
+               FileManager.default.fileExists(atPath: arg) {
+                urls.append(URL(fileURLWithPath: arg))
+            }
+            i += 1
+        }
+        if !urls.isEmpty {
+            receiveExternalURLs(urls)
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
@@ -87,19 +183,14 @@ struct DigitalPaperRemoteApp: App {
                 }
             )
             .frame(minWidth: 820, idealWidth: 1120, minHeight: 620, idealHeight: 800)
+            .handlesExternalEvents(preferring: Set(["*"]), allowing: Set(["*"]))
             .onAppear {
                 appDelegate.viewModel = viewModel
+                viewModel.refreshMacPDFPrintServiceStatus()
                 viewModel.start()
             }
             .onOpenURL { url in
-                let ext = url.pathExtension.lowercased()
-                if ext == "pdf" {
-                    Task {
-                        await viewModel.importSecurityScopedPDFs(urls: [url])
-                    }
-                } else {
-                    viewModel.importBackupFromSecurityScopedURL(url)
-                }
+                appDelegate.receiveExternalURLs([url])
             }
         }
         .windowToolbarStyle(.unified(showsTitle: true))
@@ -196,10 +287,9 @@ struct DigitalPaperRemoteApp: App {
                     }
                 }
                 .onOpenURL { url in
-                    let ext = url.pathExtension.lowercased()
-                    if ext == "pdf" {
+                    if let staged = DPTIncomingPDFStager.stagePDF(from: url) {
                         Task {
-                            await viewModel.importSecurityScopedPDFs(urls: [url])
+                            await viewModel.enqueueStagedPDFs([staged])
                         }
                     } else {
                         viewModel.importBackupFromSecurityScopedURL(url)

@@ -2905,6 +2905,28 @@
         }
       }
     },
+    "Enabled “Print PDF to Paper Remote” in macOS Print menu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enabled “Print PDF to Paper Remote” in macOS Print menu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 macOS 打印菜单中启用“Print PDF to Paper Remote”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 macOS 列印選單中啟用「Print PDF to Paper Remote」"
+          }
+        }
+      }
+    },
     "Ensure Digital Paper is powered on and connected via USB cable or the same Wi-Fi network.": {
       "localizations": {
         "en": {
@@ -3605,6 +3627,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "切換 Wi-Fi 失敗: %@"
+          }
+        }
+      }
+    },
+    "Failed to update macOS PDF Print Service: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to update macOS PDF Print Service: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 macOS PDF 打印服务失败：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 macOS PDF 列印服務失敗：%@"
           }
         }
       }
@@ -4379,6 +4423,28 @@
         }
       }
     },
+    "In Safari or any Mac app, press ⌘P → click the bottom-left “PDF” menu → choose “Print PDF to Paper Remote” to upload and open the page directly on your Digital Paper.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Safari or any Mac app, press ⌘P → click the bottom-left “PDF” menu → choose “Print PDF to Paper Remote” to upload and open the page directly on your Digital Paper."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Safari 或任意 Mac 应用中按 ⌘P → 点击左下角“PDF”下拉菜单 → 选择“Print PDF to Paper Remote”，即可将当前页面直接发送至电子纸并打开阅读。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Safari 或任意 Mac 應用程式中按 ⌘P → 點擊左下角「PDF」下拉選單 → 選擇「Print PDF to Paper Remote」，即可將目前頁面直接傳送至電子紙並開啟閱讀。"
+          }
+        }
+      }
+    },
     "Incorrect PIN. Please check the digits shown on your Digital Paper screen and try again.": {
       "localizations": {
         "en": {
@@ -4397,6 +4463,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "PIN 碼不正確，請核對電子紙螢幕上顯示的數字後重試。"
+          }
+        }
+      }
+    },
+    "Installed in ~/Library/PDF Services": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed in ~/Library/PDF Services"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装至 ~/Library/PDF Services"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安裝至 ~/Library/PDF Services"
           }
         }
       }
@@ -4661,6 +4749,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "書庫"
+          }
+        }
+      }
+    },
+    "Link needs repair — toggle or relaunch to update": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link needs repair — toggle or relaunch to update"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "链接需要修复 — 重新开关或重启应用即可更新"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連結需要修復 — 重新開關或重啟應用程式即可更新"
           }
         }
       }
@@ -5985,6 +6095,28 @@
         }
       }
     },
+    "Not installed in macOS Print Dialog": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not installed in macOS Print Dialog"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未安装到 macOS 打印菜单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未安裝至 macOS 列印選單"
+          }
+        }
+      }
+    },
     "Now Reading on Digital Paper · Tap to Control": {
       "localizations": {
         "en": {
@@ -6909,6 +7041,50 @@
         }
       }
     },
+    "Queued “%@” — connecting to Digital Paper to send automatically...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued “%@” — connecting to Digital Paper to send automatically..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已加入发送队列“%@” — 正在连接电子纸并自动上传..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已加入傳送佇列「%@」— 正在連線電子紙並自動上傳..."
+          }
+        }
+      }
+    },
+    "Queued “%@” — wake or connect Digital Paper to upload automatically.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued “%@” — wake or connect Digital Paper to upload automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已加入发送队列“%@” — 唤醒或连接电子纸后将自动上传。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已加入傳送佇列「%@」— 喚醒或連線電子紙後將自動上傳。"
+          }
+        }
+      }
+    },
     "RSA-SHA256 signing failed: %@": {
       "localizations": {
         "en": {
@@ -7371,6 +7547,28 @@
         }
       }
     },
+    "Removed “Print PDF to Paper Remote” from macOS Print menu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed “Print PDF to Paper Remote” from macOS Print menu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从 macOS 打印菜单移除“Print PDF to Paper Remote”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已從 macOS 列印選單移除「Print PDF to Paper Remote」"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "en": {
@@ -7697,6 +7895,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "序號 %@"
+          }
+        }
+      }
+    },
+    "Safari & macOS Print Menu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari & macOS Print Menu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari 与 macOS 打印菜单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari 與 macOS 列印選單"
           }
         }
       }
@@ -8537,6 +8757,28 @@
         }
       }
     },
+    "Show in Finder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在访达中显示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示"
+          }
+        }
+      }
+    },
     "Show or hide Table of Contents inspector (⌘T)": {
       "localizations": {
         "en": {
@@ -8577,6 +8819,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示密碼"
+          }
+        }
+      }
+    },
+    "Show “Print PDF to Paper Remote” in macOS Print Dialog": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show “Print PDF to Paper Remote” in macOS Print Dialog"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 macOS 打印面板的 PDF 菜单中显示“Print PDF to Paper Remote”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 macOS 列印對話框的 PDF 選單中顯示「Print PDF to Paper Remote」"
           }
         }
       }

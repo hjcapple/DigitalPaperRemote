@@ -1003,9 +1003,9 @@ public struct MainWindowView: View {
                 } else {
                     url = nil
                 }
-                if let url, url.pathExtension.lowercased() == "pdf" {
+                if let url, DPTIncomingPDFStager.isPDFFile(url) {
                     Task { @MainActor in
-                        await vm.uploadAndOpenPDFs(urls: [url])
+                        await vm.importSecurityScopedPDFs(urls: [url])
                     }
                 }
             }

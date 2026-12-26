@@ -38,7 +38,7 @@ public struct AppSettingsView: View {
                     Label("Pairing & Backup", systemImage: "key.viewfinder")
                 }
         }
-        .frame(width: 600, height: 500)
+        .frame(width: 600, height: 530)
         .onAppear {
             editingOwner = vm.ownerName
         }
@@ -117,12 +117,82 @@ public struct AppSettingsView: View {
             }
 
             Section {
+                Toggle(
+                    "Show “Print PDF to Paper Remote” in macOS Print Dialog",
+                    isOn: Binding(
+                        get: { vm.macPDFPrintServiceStatus.isInstalled },
+                        set: { enabled in
+                            vm.setMacPDFPrintServiceEnabled(enabled)
+                        }
+                    )
+                )
+
+                HStack(spacing: 8) {
+                    Image(systemName: printServiceIconName)
+                        .foregroundStyle(printServiceIconColor)
+
+                    Text(printServiceStatusDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    Button("Show in Finder") {
+                        DPTMacPDFPrintService.revealInFinder()
+                    }
+                    .controlSize(.small)
+                }
+            } header: {
+                Text("Safari & macOS Print Menu")
+            } footer: {
+                Text("In Safari or any Mac app, press ⌘P → click the bottom-left “PDF” menu → choose “Print PDF to Paper Remote” to upload and open the page directly on your Digital Paper.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Text("Tip: Left-click the left/right side of the page to turn pages; right-click anywhere to go back one page; Space and Left/Right arrow keys also turn pages.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+        .onAppear {
+            vm.refreshMacPDFPrintServiceStatus()
+        }
+    }
+
+    private var printServiceIconName: String {
+        switch vm.macPDFPrintServiceStatus {
+        case .installed:
+            return "checkmark.circle.fill"
+        case .broken:
+            return "exclamationmark.triangle.fill"
+        case .notInstalled:
+            return "minus.circle"
+        }
+    }
+
+    private var printServiceIconColor: Color {
+        switch vm.macPDFPrintServiceStatus {
+        case .installed:
+            return .green
+        case .broken:
+            return .orange
+        case .notInstalled:
+            return .secondary
+        }
+    }
+
+    private var printServiceStatusDescription: String {
+        switch vm.macPDFPrintServiceStatus {
+        case .installed:
+            return String(localized: "Installed in ~/Library/PDF Services")
+        case .broken:
+            return String(localized: "Link needs repair — toggle or relaunch to update")
+        case .notInstalled:
+            return String(localized: "Not installed in macOS Print Dialog")
+        }
     }
 
     // MARK: - Tab 2: Device Status, Auto-Sleep & Remote Power

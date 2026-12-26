@@ -20,6 +20,7 @@ It talks to the device over USB, Wi‑Fi, or an iPhone Personal Hotspot — **wi
 ### Library
 - Browse folders and PDFs on the device
 - Upload PDFs (including drag-and-drop / document picker on iOS)
+- **Print PDF to Paper Remote (macOS)** — adds **Print PDF to Paper Remote** to the bottom-left `PDF` menu of every macOS Print dialog (`⌘P` in Safari, Preview, Chrome, Pages, etc.), automatically queuing, uploading, and opening the printed document on Digital Paper
 - Download, rename, move, delete
 - Create folders and organize the library
 

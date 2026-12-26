@@ -191,6 +191,10 @@ public final class ControllerViewModel: ObservableObject {
         didSet { UserDefaults.standard.set(keepPhoneAwakeInReader, forKey: Self.keepAwakeDefaultsKey) }
     }
 
+    #if os(macOS)
+    @Published public private(set) var macPDFPrintServiceStatus: DPTMacPDFPrintServiceStatus = DPTMacPDFPrintService.currentStatus()
+    #endif
+
     // MARK: - Private Runtime State
 
     private let client = DPTClient()
@@ -208,6 +212,8 @@ public final class ControllerViewModel: ObservableObject {
     private var lastAutoProbedHotspotSignature: String?
     private var hotspotAutoProbeAttempts: Int = 0
     private var hasStartedOnce = false
+    private var pendingIncomingPDFURLs: [URL] = []
+    private var isDrainingIncomingPDFs = false
 
     public init() {
         let defaults = UserDefaults.standard
@@ -586,6 +592,7 @@ public final class ControllerViewModel: ObservableObject {
                 self.statusBanner = String(localized: "Connected to \(self.deviceModelName) · \(ep.displaySummary)")
 
                 await refreshAllState(includeScreenshot: autoMirrorScreen)
+                await drainPendingIncomingPDFs()
                 return
             } catch let DPTClientError.pairingRequired(targetEp, info) {
                 self.deviceModelName = info.modelName ?? targetEp.productName
@@ -606,6 +613,11 @@ public final class ControllerViewModel: ObservableObject {
         connectionState = .failed(String(localized: "Digital Paper not found. Join the same Wi-Fi or turn on iPhone Personal Hotspot with the device awake."))
         statusBanner = String(localized: "Disconnected: join the same Wi-Fi, turn on Personal Hotspot, or enter its IP in Settings.")
         #endif
+
+        if !pendingIncomingPDFURLs.isEmpty {
+            let queuedNames = pendingIncomingPDFURLs.map(\.lastPathComponent).joined(separator: ", ")
+            statusBanner = String(localized: "Queued “\(queuedNames)” — wake or connect Digital Paper to upload automatically.")
+        }
     }
 
     private func periodicHealthCheck() async {
@@ -1443,26 +1455,78 @@ public final class ControllerViewModel: ObservableObject {
     }
 
     public func importSecurityScopedPDFs(urls: [URL]) async {
-        var tempCopied: [URL] = []
-        let fm = FileManager.default
+        var staged: [URL] = []
         for u in urls {
-            let accessed = u.startAccessingSecurityScopedResource()
-            defer {
-                if accessed { u.stopAccessingSecurityScopedResource() }
-            }
-            let tmp = fm.temporaryDirectory.appendingPathComponent(u.lastPathComponent)
-            try? fm.removeItem(at: tmp)
-            if (try? fm.copyItem(at: u, to: tmp)) != nil {
-                tempCopied.append(tmp)
-            } else if fm.isReadableFile(atPath: u.path) {
-                tempCopied.append(u)
+            if let copy = DPTIncomingPDFStager.stagePDF(from: u) {
+                staged.append(copy)
             }
         }
-        await uploadAndOpenPDFs(urls: tempCopied)
-        for tmp in tempCopied where tmp.path.hasPrefix(fm.temporaryDirectory.path) {
-            try? fm.removeItem(at: tmp)
+        guard !staged.isEmpty else { return }
+        await enqueueStagedPDFs(staged)
+    }
+
+    public func enqueueStagedPDFs(_ stagedURLs: [URL]) async {
+        for url in stagedURLs where !pendingIncomingPDFURLs.contains(url) {
+            pendingIncomingPDFURLs.append(url)
+        }
+        guard !pendingIncomingPDFURLs.isEmpty else { return }
+
+        if isConnected {
+            await drainPendingIncomingPDFs()
+        } else {
+            let queuedNames = pendingIncomingPDFURLs.map(\.lastPathComponent).joined(separator: ", ")
+            statusBanner = String(localized: "Queued “\(queuedNames)” — connecting to Digital Paper to send automatically...")
+            if !showPairingSheet {
+                if case .connecting = connectionState {
+                    // Already connecting; `connectAutomatically()` will drain once connected.
+                } else {
+                    await connectAutomatically()
+                }
+            }
         }
     }
+
+    private func drainPendingIncomingPDFs() async {
+        guard !isDrainingIncomingPDFs else { return }
+        isDrainingIncomingPDFs = true
+        defer { isDrainingIncomingPDFs = false }
+
+        while !pendingIncomingPDFURLs.isEmpty, isConnected {
+            while isBusyDocumentOp {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                if !isConnected { return }
+            }
+            let batch = pendingIncomingPDFURLs
+            pendingIncomingPDFURLs.removeAll()
+
+            await uploadAndOpenPDFs(urls: batch)
+
+            for stagedURL in batch {
+                DPTIncomingPDFStager.cleanupStagedPDF(stagedURL)
+            }
+        }
+    }
+
+    #if os(macOS)
+    public func refreshMacPDFPrintServiceStatus() {
+        macPDFPrintServiceStatus = DPTMacPDFPrintService.currentStatus()
+    }
+
+    public func setMacPDFPrintServiceEnabled(_ enabled: Bool) {
+        do {
+            if enabled {
+                try DPTMacPDFPrintService.install()
+                statusBanner = String(localized: "Enabled “Print PDF to Paper Remote” in macOS Print menu")
+            } else {
+                try DPTMacPDFPrintService.uninstall()
+                statusBanner = String(localized: "Removed “Print PDF to Paper Remote” from macOS Print menu")
+            }
+        } catch {
+            statusBanner = String(localized: "Failed to update macOS PDF Print Service: \(error.localizedDescription)")
+        }
+        refreshMacPDFPrintServiceStatus()
+    }
+    #endif
 
     public func exportDocumentTemporaryURL(_ entry: DPTEntry) async -> URL? {
         guard isConnected else { return nil }
