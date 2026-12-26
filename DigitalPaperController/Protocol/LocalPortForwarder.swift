@@ -183,6 +183,7 @@ public final class LocalPortForwarder: @unchecked Sendable {
         }
 
         if inet_pton(AF_INET6, cleanHost, &in6) == 1 {
+            guard isLocalOnlyIPv6(in6) else { return nil }
             let fd = Darwin.socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP)
             guard fd >= 0 else { return nil }
             var yes: Int32 = 1
@@ -206,7 +207,7 @@ public final class LocalPortForwarder: @unchecked Sendable {
             return nil
         }
 
-        // Case 2: Hostname or IPv4 via getaddrinfo
+        // Case 2: Hostname or IPv4 via getaddrinfo (strictly restricted to private/link-local LAN addresses — never public cellular IPs)
         var hints = addrinfo()
         hints.ai_family = AF_UNSPEC
         hints.ai_socktype = SOCK_STREAM
@@ -221,21 +222,53 @@ public final class LocalPortForwarder: @unchecked Sendable {
 
         var cur: UnsafeMutablePointer<addrinfo>? = first
         while let info = cur?.pointee {
-            let fd = Darwin.socket(info.ai_family, info.ai_socktype, info.ai_protocol)
-            if fd >= 0 {
-                var yes: Int32 = 1
-                setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
-                setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, socklen_t(MemoryLayout<Int32>.size))
-                bindSocketToInterface(fd: fd, family: info.ai_family, bsdInterface: explicitScope)
-                if let aiAddr = info.ai_addr,
-                   connectRawWithTimeout(fd: fd, sa: aiAddr, len: info.ai_addrlen, timeoutSec: 4.0) {
-                    return fd
+            if let aiAddr = info.ai_addr, isLocalOnlySockaddr(aiAddr, family: info.ai_family) {
+                let fd = Darwin.socket(info.ai_family, info.ai_socktype, info.ai_protocol)
+                if fd >= 0 {
+                    var yes: Int32 = 1
+                    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
+                    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, socklen_t(MemoryLayout<Int32>.size))
+                    bindSocketToInterface(fd: fd, family: info.ai_family, bsdInterface: explicitScope)
+                    if connectRawWithTimeout(fd: fd, sa: aiAddr, len: info.ai_addrlen, timeoutSec: 4.0) {
+                        return fd
+                    }
+                    Darwin.close(fd)
                 }
-                Darwin.close(fd)
             }
             cur = info.ai_next
         }
         return nil
+    }
+
+    private static func isLocalOnlySockaddr(_ sa: UnsafePointer<sockaddr>, family: Int32) -> Bool {
+        if family == AF_INET {
+            let sin = sa.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
+            let ip = UInt32(bigEndian: sin.sin_addr.s_addr)
+            // RFC 1918 private (10/8, 172.16/12, 192.168/16), link-local (169.254/16), CLAT (192.0.0.0/29)
+            if (ip & 0xFF000000) == 0x0A000000 { return true }
+            if (ip & 0xFFF00000) == 0xAC100000 { return true }
+            if (ip & 0xFFFF0000) == 0xC0A80000 { return true }
+            if (ip & 0xFFFF0000) == 0xA9FE0000 { return true }
+            if (ip & 0xFFFFFFF8) == 0xC0000000 { return true }
+            return false
+        } else if family == AF_INET6 {
+            let sin6 = sa.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee }
+            return isLocalOnlyIPv6(sin6.sin6_addr)
+        }
+        return false
+    }
+
+    private static func isLocalOnlyIPv6(_ addr: in6_addr) -> Bool {
+        var copy = addr
+        return withUnsafeBytes(of: &copy) { raw in
+            guard raw.count >= 2 else { return false }
+            let b0 = raw[0]
+            let b1 = raw[1]
+            // Link-local fe80::/10 or Unique Local fc00::/7
+            if b0 == 0xFE && (b1 & 0xC0) == 0x80 { return true }
+            if (b0 & 0xFE) == 0xFC { return true }
+            return false
+        }
     }
 
     private static func bindSocketToInterface(fd: Int32, family: Int32, bsdInterface: String?) {

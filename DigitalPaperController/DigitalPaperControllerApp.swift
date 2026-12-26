@@ -186,8 +186,13 @@ struct DigitalPaperControllerApp: App {
                     viewModel.start()
                 }
                 .onChange(of: scenePhase) { _, newPhase in
-                    if newPhase == .active {
+                    switch newPhase {
+                    case .active:
                         viewModel.handleSceneBecameActive()
+                    case .background:
+                        viewModel.handleSceneDidEnterBackground()
+                    default:
+                        break
                     }
                 }
                 .onOpenURL { url in

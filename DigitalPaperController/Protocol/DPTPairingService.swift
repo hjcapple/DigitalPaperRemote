@@ -337,7 +337,12 @@ public enum DPTPairingService {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: bodyObj)
         }
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.allowsCellularAccess = false
+        cfg.httpShouldSetCookies = false
+        let ephemeralSession = URLSession(configuration: cfg)
+        defer { ephemeralSession.finishTasksAndInvalidate() }
+        let (data, resp) = try await ephemeralSession.data(for: req)
         guard let httpResp = resp as? HTTPURLResponse else {
             throw DPTPairingError.connectionFailed("No HTTP response received")
         }

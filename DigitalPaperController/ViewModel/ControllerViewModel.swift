@@ -146,9 +146,18 @@ public final class ControllerViewModel: ObservableObject {
 
     // MARK: - User Preferences
 
+    #if os(iOS)
+    private static let autoMirrorDefaultsKey = "dpt.iosAutoMirrorScreen"
+    private static let defaultAutoMirrorValue = false
+    #else
+    private static let autoMirrorDefaultsKey = "dpt.autoMirrorScreen"
+    private static let defaultAutoMirrorValue = true
+    #endif
+    private static let keepAwakeDefaultsKey = "dpt.iosKeepScreenAwake"
+
     @Published public var autoMirrorScreen: Bool {
         didSet {
-            UserDefaults.standard.set(autoMirrorScreen, forKey: "dpt.autoMirrorScreen")
+            UserDefaults.standard.set(autoMirrorScreen, forKey: Self.autoMirrorDefaultsKey)
             if autoMirrorScreen {
                 Task { await refreshScreenImage() }
             }
@@ -175,8 +184,8 @@ public final class ControllerViewModel: ObservableObject {
         didSet { UserDefaults.standard.set(customCredentialDir, forKey: "dpt.customCredentialDir") }
     }
 
-    @Published public var keepPhoneAwakeInReader: Bool = true {
-        didSet { UserDefaults.standard.set(keepPhoneAwakeInReader, forKey: "dpt.keepPhoneAwakeInReader") }
+    @Published public var keepPhoneAwakeInReader: Bool = false {
+        didSet { UserDefaults.standard.set(keepPhoneAwakeInReader, forKey: Self.keepAwakeDefaultsKey) }
     }
 
     // MARK: - Private Runtime State
@@ -192,15 +201,17 @@ public final class ControllerViewModel: ObservableObject {
     private var monitorTask: Task<Void, Never>?
     private var flashClearTask: Task<Void, Never>?
     private var lastScrollTurnTime: Date = .distantPast
+    private var lastBatteryRefreshTime: Date = .distantPast
     private var lastAutoProbedHotspotSignature: String?
     private var hotspotAutoProbeAttempts: Int = 0
+    private var hasStartedOnce = false
 
     public init() {
         let defaults = UserDefaults.standard
-        if defaults.object(forKey: "dpt.autoMirrorScreen") == nil {
-            self.autoMirrorScreen = true
+        if defaults.object(forKey: Self.autoMirrorDefaultsKey) == nil {
+            self.autoMirrorScreen = Self.defaultAutoMirrorValue
         } else {
-            self.autoMirrorScreen = defaults.bool(forKey: "dpt.autoMirrorScreen")
+            self.autoMirrorScreen = defaults.bool(forKey: Self.autoMirrorDefaultsKey)
         }
         let dirRaw = defaults.string(forKey: "dpt.readingDirection") ?? ReadingDirection.leftToRight.rawValue
         self.readingDirection = ReadingDirection(rawValue: dirRaw) ?? .leftToRight
@@ -214,10 +225,10 @@ public final class ControllerViewModel: ObservableObject {
         let scopeRaw = defaults.string(forKey: "dpt.libraryScope") ?? LibraryScope.allBooks.rawValue
         self.libraryScope = LibraryScope(rawValue: scopeRaw) ?? .allBooks
         self.showTOCInspector = defaults.bool(forKey: "dpt.showTOCInspector")
-        if defaults.object(forKey: "dpt.keepPhoneAwakeInReader") == nil {
-            self.keepPhoneAwakeInReader = true
+        if defaults.object(forKey: Self.keepAwakeDefaultsKey) == nil {
+            self.keepPhoneAwakeInReader = false
         } else {
-            self.keepPhoneAwakeInReader = defaults.bool(forKey: "dpt.keepPhoneAwakeInReader")
+            self.keepPhoneAwakeInReader = defaults.bool(forKey: Self.keepAwakeDefaultsKey)
         }
     }
 
@@ -396,16 +407,39 @@ public final class ControllerViewModel: ObservableObject {
     // MARK: - Lifecycle & Auto Discovery
 
     public func start() {
-        guard monitorTask == nil else { return }
-        Task {
-            await connectAutomatically()
+        if !hasStartedOnce {
+            hasStartedOnce = true
+            Task {
+                await connectAutomatically()
+            }
         }
+        startMonitorLoopIfNeeded()
+    }
+
+    private func startMonitorLoopIfNeeded() {
+        guard monitorTask == nil else { return }
         monitorTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 8_000_000_000)
-                guard let self else { break }
+                let sleepNs = self?.nextMonitorSleepNanoseconds() ?? 15_000_000_000
+                try? await Task.sleep(nanoseconds: sleepNs)
+                guard !Task.isCancelled, let self else { break }
                 await self.periodicHealthCheck()
             }
+        }
+    }
+
+    private func stopMonitorLoop() {
+        monitorTask?.cancel()
+        monitorTask = nil
+    }
+
+    private func nextMonitorSleepNanoseconds() -> UInt64 {
+        switch connectionState {
+        case .connected(let ep):
+            // Over Wi-Fi / Personal Hotspot, sleep 30s between idle checks so both radios stay in 802.11 Power Save Mode
+            return (ep.transport == .usb) ? 12_000_000_000 : 30_000_000_000
+        case .disconnected, .failed, .connecting, .needsPairing:
+            return 10_000_000_000
         }
     }
 
@@ -500,11 +534,21 @@ public final class ControllerViewModel: ObservableObject {
     }
 
     public func handleSceneBecameActive() {
-        guard !isConnected, !showPairingSheet else { return }
+        startMonitorLoopIfNeeded()
+        guard !showPairingSheet else { return }
         if case .connecting = connectionState { return }
-        if DPTHotspotDiscovery.activeHotspotSignature() != nil {
+        if isConnected {
+            Task { await verifyAliveAndSyncLightweight() }
+        } else if DPTHotspotDiscovery.activeHotspotSignature() != nil {
             Task { await connectAutomatically() }
         }
+    }
+
+    public func handleSceneDidEnterBackground() {
+        // Immediately stop background timers & post-turn polling when iPhone screen locks or enters background
+        stopMonitorLoop()
+        postTurnSyncTask?.cancel()
+        postTurnSyncTask = nil
     }
 
     public func connectAutomatically(explicitCredentials: DPTCredentials? = nil) async {
@@ -566,16 +610,8 @@ public final class ControllerViewModel: ObservableObject {
 
         switch connectionState {
         case .connected:
-            let alive = await client.ping()
-            if !alive {
-                await client.disconnect()
-                connectionState = .disconnected
-                statusBanner = String(localized: "Disconnected; attempting to reconnect...")
-                await connectAutomatically()
-            } else if !isDrainingPageTurns && !isSyncingPostTurn && pendingPageTarget == nil {
-                await refreshDeviceMetadata()
-                await syncCurrentViewingIfIdle()
-            }
+            guard !isDrainingPageTurns, !isSyncingPostTurn, pendingPageTarget == nil else { return }
+            await verifyAliveAndSyncLightweight()
         case .disconnected, .failed:
             #if os(macOS)
             let usbFound = await Task.detached(priority: .utility) {
@@ -606,6 +642,30 @@ public final class ControllerViewModel: ObservableObject {
             }
         case .connecting, .needsPairing:
             break
+        }
+    }
+
+    /// Single-request idle check (`GET /viewer/status/current_viewing` ~200B) that both verifies session liveness
+    /// and syncs current page, refreshing battery at most once every 3 minutes instead of polling 7 endpoints.
+    private func verifyAliveAndSyncLightweight() async {
+        guard isConnected else { return }
+        do {
+            let viewing = try await client.getCurrentViewing()
+            applyViewingResponse(viewing)
+            if Date().timeIntervalSince(lastBatteryRefreshTime) >= 180 {
+                if let bat = try? await client.getBatteryStatus() {
+                    self.battery = bat
+                    self.lastBatteryRefreshTime = Date()
+                }
+            }
+        } catch {
+            let alive = await client.ping()
+            if !alive {
+                await client.disconnect()
+                connectionState = .disconnected
+                statusBanner = String(localized: "Disconnected; attempting to reconnect...")
+                await connectAutomatically()
+            }
         }
     }
 
@@ -910,6 +970,7 @@ public final class ControllerViewModel: ObservableObject {
         }
         if let bat = try? await client.getBatteryStatus() {
             self.battery = bat
+            self.lastBatteryRefreshTime = Date()
         }
         if let st = try? await client.getStorageStatus() {
             self.storage = st
@@ -928,7 +989,10 @@ public final class ControllerViewModel: ObservableObject {
         guard isConnected else { return }
         guard !isDrainingPageTurns, !isSyncingPostTurn, pendingPageTarget == nil else { return }
         guard let viewing = try? await client.getCurrentViewing() else { return }
+        applyViewingResponse(viewing)
+    }
 
+    private func applyViewingResponse(_ viewing: DPTCurrentViewingResponse) {
         if let orient = viewing.orientation, !orient.isEmpty {
             self.orientation = orient
         }
@@ -1143,7 +1207,19 @@ public final class ControllerViewModel: ObservableObject {
         minimumRenderWindowMs: UInt64
     ) {
         postTurnSyncTask?.cancel()
+        // In power-saving Touchpad mode (`autoMirrorScreen == false`), `open2` HTTP 204 already confirmed the page turn;
+        // skip post-turn polling & screenshot downloads completely unless `totalPages` metadata is still unknown.
+        if !autoMirrorScreen && totalPages > 1 {
+            return
+        }
+
         let baselineJPEG = self.lastScreenJPEGData
+        let isWiredUSB: Bool
+        if case .connected(let ep) = connectionState, ep.transport == .usb {
+            isWiredUSB = true
+        } else {
+            isWiredUSB = false
+        }
 
         postTurnSyncTask = Task { [weak self] in
             guard let self else { return }
@@ -1191,6 +1267,7 @@ public final class ControllerViewModel: ObservableObject {
             // Stage 2: Capture JPEG and reject stale pre-render frame (`jpegData == baselineJPEG`)
             self.isRefreshingScreen = true
             var acceptedJPEG: Data?
+            var matchedDistinctFrame = false
             for attempt in 0..<4 {
                 guard !Task.isCancelled, self.pageTurnGeneration == generation else {
                     self.isRefreshingScreen = false
@@ -1207,6 +1284,7 @@ public final class ControllerViewModel: ObservableObject {
                             self.lastScreenJPEGData = jpegData
                             self.screenImage = img
                             acceptedJPEG = jpegData
+                            matchedDistinctFrame = !isUnchangedFromPreviousPage
                         }
                         break
                     }
@@ -1216,7 +1294,9 @@ public final class ControllerViewModel: ObservableObject {
             }
             self.isRefreshingScreen = false
 
-            // Stage 3: One quiet settle check 450ms later in case a complex page was captured mid-draw
+            // Stage 3: Perform a quiet settle re-check on wired USB (or if Stage 2 exhausted retries without seeing a new frame);
+            // skip duplicate JPEG downloads over Wi-Fi / Hotspot when a fresh frame was already received to save battery.
+            guard isWiredUSB || !matchedDistinctFrame else { return }
             guard acceptedJPEG != nil, !Task.isCancelled, self.pageTurnGeneration == generation else { return }
             try? await Task.sleep(nanoseconds: 450_000_000)
             guard !Task.isCancelled, self.pageTurnGeneration == generation, self.autoMirrorScreen else { return }

@@ -130,6 +130,9 @@ public struct iOSReaderView: View {
                 Task { await vm.refreshScreenImage() }
             }
         }
+        .onChange(of: vm.keepPhoneAwakeInReader) { _, newVal in
+            UIApplication.shared.isIdleTimerDisabled = newVal
+        }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
         }

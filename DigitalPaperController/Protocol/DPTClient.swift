@@ -55,6 +55,7 @@ public actor DPTClient {
 
     public init() {
         let config = URLSessionConfiguration.ephemeral
+        config.allowsCellularAccess = false
         config.httpShouldSetCookies = false
         config.httpCookieAcceptPolicy = .never
         config.requestCachePolicy = .reloadIgnoringLocalCacheData

@@ -189,6 +189,7 @@ public enum DPTHotspotDiscovery {
         guard !targets.isEmpty else { return [] }
 
         let sessionConfig = URLSessionConfiguration.ephemeral
+        sessionConfig.allowsCellularAccess = false
         sessionConfig.httpShouldSetCookies = false
         sessionConfig.httpCookieAcceptPolicy = .never
         sessionConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
