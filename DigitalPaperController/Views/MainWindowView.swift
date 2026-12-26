@@ -974,7 +974,7 @@ public struct MainWindowView: View {
     private var connectionTitle: String {
         switch vm.connectionState {
         case .connected(let ep):
-            var str = "\(vm.deviceModelName) · \(ep.transport.rawValue)"
+            var str = "\(vm.deviceModelName) · \(ep.transport.localizedName)"
             if let bat = vm.battery, let lvl = bat.levelInt {
                 str += " · \(lvl)%\(bat.isCharging ? "⚡" : "")"
             }

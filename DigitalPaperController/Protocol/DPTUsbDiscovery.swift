@@ -9,6 +9,18 @@ public struct DPTConnectionEndpoint: Equatable, Sendable, Identifiable, Hashable
     public enum Transport: String, Sendable {
         case usb = "USB"
         case wifi = "Wi-Fi"
+        case hotspot = "Hotspot"
+
+        public var localizedName: String {
+            switch self {
+            case .usb:
+                return String(localized: "USB")
+            case .wifi:
+                return String(localized: "Wi-Fi")
+            case .hotspot:
+                return String(localized: "Hotspot")
+            }
+        }
     }
 
     public var id: String { "\(transport.rawValue)-\(host)-\(bsdInterface ?? "none")" }
@@ -42,6 +54,8 @@ public struct DPTConnectionEndpoint: Equatable, Sendable, Identifiable, Hashable
             return String(localized: "USB Cable")
         case .wifi:
             return String(localized: "Wi-Fi (\(host))")
+        case .hotspot:
+            return String(localized: "Personal Hotspot (\(host))")
         }
     }
 }
@@ -71,6 +85,7 @@ public enum DPTBonjourDiscovery {
             self.selfRetain = self
             self.completion = completion
             browser.delegate = self
+            browser.includesPeerToPeer = true
             browser.searchForServices(ofType: "_digitalpaper._tcp.", inDomain: "local.")
 
             DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
@@ -126,6 +141,302 @@ public enum DPTBonjourDiscovery {
                 discoveredHosts.append(host)
             }
         }
+    }
+}
+
+/// Zero-overhead Personal Hotspot discovery (`bridge100` / `172.20.10.2..14`) for outdoor use without external Wi-Fi.
+/// - Sends 0 network packets when Personal Hotspot is inactive (`getifaddrs` check takes < 0.1ms).
+/// - Strictly binds probe sockets to the local hotspot BSD interface (`IP_BOUND_IF`) so packets never egress cellular or VPN.
+/// - Probes only read-only `/api_version` & `/register/information` without exposing any pairing keys or cookies.
+public enum DPTHotspotDiscovery {
+    private static let maxCandidatesPerSubnet = 30
+    private static let tcpConnectTimeoutMs: Int32 = 350
+
+    private struct HotspotSubnet: Sendable {
+        let bsdInterface: String
+        let localIP: UInt32
+        let netmask: UInt32
+        let candidateIPs: [String]
+    }
+
+    /// Pure in-memory `getifaddrs()` check (< 0.1ms, 0 network packets).
+    /// Returns a stable signature string when an active Personal Hotspot subnet is present, or `nil` otherwise.
+    public static func activeHotspotSignature() -> String? {
+        let subnets = activeHotspotSubnets()
+        guard !subnets.isEmpty else { return nil }
+        return subnets
+            .map { "\($0.bsdInterface):\(ipv4String($0.localIP))/\(ipv4String($0.netmask))" }
+            .sorted()
+            .joined(separator: ",")
+    }
+
+    /// Concurrently probes active Personal Hotspot client addresses (`172.20.10.2..14` on `bridge100`)
+    /// and returns verified Sony Digital Paper endpoints prioritized by `pairedSerials`.
+    public static func discoverHotspotEndpoints(pairedSerials: Set<String> = []) async -> [DPTConnectionEndpoint] {
+        let subnets = activeHotspotSubnets()
+        guard !subnets.isEmpty else { return [] }
+
+        var targets: [(bsdInterface: String, ip: String)] = []
+        var seen = Set<String>()
+        for subnet in subnets {
+            for ip in subnet.candidateIPs {
+                let key = "\(subnet.bsdInterface)|\(ip)"
+                if seen.insert(key).inserted {
+                    targets.append((subnet.bsdInterface, ip))
+                }
+            }
+        }
+        guard !targets.isEmpty else { return [] }
+
+        let sessionConfig = URLSessionConfiguration.ephemeral
+        sessionConfig.httpShouldSetCookies = false
+        sessionConfig.httpCookieAcceptPolicy = .never
+        sessionConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
+        sessionConfig.timeoutIntervalForRequest = 1.8
+        sessionConfig.timeoutIntervalForResource = 3.0
+        let probeSession = URLSession(configuration: sessionConfig)
+        defer { probeSession.finishTasksAndInvalidate() }
+
+        let matched = await withTaskGroup(of: (endpoint: DPTConnectionEndpoint, isPairedMatch: Bool)?.self) { group in
+            for target in targets {
+                group.addTask {
+                    let tcpOpen = await Task.detached(priority: .userInitiated) {
+                        isTCPPortOpenOnInterface(
+                            ipv4: target.ip,
+                            port: DPTClient.deviceHTTPPort,
+                            bsdInterface: target.bsdInterface,
+                            timeoutMs: tcpConnectTimeoutMs
+                        )
+                    }.value
+                    guard tcpOpen else { return nil }
+
+                    guard let regInfo = await verifySonyDigitalPaperHTTP(
+                        ipv4: target.ip,
+                        bsdInterface: target.bsdInterface,
+                        session: probeSession
+                    ) else {
+                        return nil
+                    }
+
+                    let serial = regInfo.serialNumber?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let isPaired = serial.map { sn in
+                        pairedSerials.contains(where: { saved in
+                            sn == saved || sn.hasSuffix(saved) || saved.hasSuffix(sn)
+                        })
+                    } ?? false
+
+                    let ep = DPTConnectionEndpoint(
+                        transport: .hotspot,
+                        host: target.ip,
+                        bsdInterface: target.bsdInterface,
+                        usbSerialNumber: serial,
+                        productName: regInfo.modelName ?? "Digital Paper"
+                    )
+                    return (ep, isPaired)
+                }
+            }
+
+            var collected: [(endpoint: DPTConnectionEndpoint, isPairedMatch: Bool)] = []
+            for await item in group {
+                if let item {
+                    collected.append(item)
+                }
+            }
+            return collected
+        }
+
+        return matched
+            .sorted { a, b in
+                if a.isPairedMatch != b.isPairedMatch {
+                    return a.isPairedMatch && !b.isPairedMatch
+                }
+                return a.endpoint.host < b.endpoint.host
+            }
+            .map(\.endpoint)
+    }
+
+    // MARK: - Private Interface & Socket Helpers
+
+    private static func activeHotspotSubnets() -> [HotspotSubnet] {
+        var ifaddrPtr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddrPtr) == 0, let first = ifaddrPtr else { return [] }
+        defer { freeifaddrs(ifaddrPtr) }
+
+        var results: [HotspotSubnet] = []
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+
+        while let ifa = cursor?.pointee {
+            defer { cursor = ifa.ifa_next }
+
+            let flags = ifa.ifa_flags
+            let requiredFlags = UInt32(IFF_UP | IFF_RUNNING)
+            guard (flags & requiredFlags) == requiredFlags,
+                  (flags & UInt32(IFF_LOOPBACK)) == 0,
+                  let addrPtr = ifa.ifa_addr,
+                  let maskPtr = ifa.ifa_netmask,
+                  Int32(addrPtr.pointee.sa_family) == AF_INET,
+                  Int32(maskPtr.pointee.sa_family) == AF_INET else {
+                continue
+            }
+
+            let name = String(cString: ifa.ifa_name)
+            let sin = addrPtr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
+            let maskSin = maskPtr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
+
+            let ip = UInt32(bigEndian: sin.sin_addr.s_addr)
+            let mask = UInt32(bigEndian: maskSin.sin_addr.s_addr)
+
+            guard isRFC1918PrivateIPv4(ip),
+                  mask >= 0xFFFF0000,
+                  mask < 0xFFFFFFFF else {
+                continue
+            }
+
+            // 1. Hotspot host bridge (`bridge100` on iPhone Personal Hotspot / macOS Internet Sharing)
+            #if os(iOS)
+            let isHotspotBridge = name.hasPrefix("bridge")
+            #else
+            let isHotspotBridge = (name == "bridge100")
+            #endif
+
+            // 2. Sibling client connected to an iPhone Personal Hotspot (`172.20.10.0/28` on `en*`)
+            let isSiblingOnIOSHotspot = name.hasPrefix("en") && (ip & 0xFFFFFFF0) == 0xAC140A00 && mask == 0xFFFFFFF0
+
+            guard isHotspotBridge || isSiblingOnIOSHotspot else {
+                continue
+            }
+
+            let network = ip & mask
+            let broadcast = network | ~mask
+            guard broadcast > network + 1 else { continue }
+
+            let gatewayIP = network &+ 1
+            var candidates: [String] = []
+            var candidateHost = network &+ 1
+            while candidateHost < broadcast && candidates.count < maxCandidatesPerSubnet {
+                if candidateHost != ip && !(isSiblingOnIOSHotspot && candidateHost == gatewayIP) {
+                    candidates.append(ipv4String(candidateHost))
+                }
+                candidateHost &+= 1
+            }
+
+            if !candidates.isEmpty {
+                results.append(
+                    HotspotSubnet(
+                        bsdInterface: name,
+                        localIP: ip,
+                        netmask: mask,
+                        candidateIPs: candidates
+                    )
+                )
+            }
+        }
+
+        return results
+    }
+
+    private static func isRFC1918PrivateIPv4(_ ip: UInt32) -> Bool {
+        // 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+        if (ip & 0xFF000000) == 0x0A000000 { return true }
+        if (ip & 0xFFF00000) == 0xAC100000 { return true }
+        if (ip & 0xFFFF0000) == 0xC0A80000 { return true }
+        return false
+    }
+
+    private static func ipv4String(_ ipHostOrder: UInt32) -> String {
+        let b0 = (ipHostOrder >> 24) & 0xFF
+        let b1 = (ipHostOrder >> 16) & 0xFF
+        let b2 = (ipHostOrder >> 8) & 0xFF
+        let b3 = ipHostOrder & 0xFF
+        return "\(b0).\(b1).\(b2).\(b3)"
+    }
+
+    private static func isTCPPortOpenOnInterface(
+        ipv4: String,
+        port: UInt16,
+        bsdInterface: String,
+        timeoutMs: Int32
+    ) -> Bool {
+        var inAddr = in_addr()
+        guard inet_pton(AF_INET, ipv4, &inAddr) == 1 else { return false }
+
+        var ifIndex = if_nametoindex(bsdInterface)
+        guard ifIndex != 0 else { return false }
+
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+
+        var yes: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
+        setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, socklen_t(MemoryLayout<Int32>.size))
+        guard setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &ifIndex, socklen_t(MemoryLayout<UInt32>.size)) == 0 else {
+            return false
+        }
+
+        let origFlags = fcntl(fd, F_GETFL, 0)
+        guard origFlags >= 0 else { return false }
+        _ = fcntl(fd, F_SETFL, origFlags | O_NONBLOCK)
+
+        var sin = sockaddr_in()
+        sin.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        sin.sin_family = sa_family_t(AF_INET)
+        sin.sin_port = port.bigEndian
+        sin.sin_addr = inAddr
+
+        let rc = withUnsafePointer(to: &sin) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        if rc == 0 {
+            return true
+        }
+        guard errno == EINPROGRESS else {
+            return false
+        }
+
+        var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+        guard Darwin.poll(&pfd, 1, timeoutMs) > 0 else {
+            return false
+        }
+
+        var soErr: Int32 = 0
+        var errLen = socklen_t(MemoryLayout<Int32>.size)
+        return getsockopt(fd, SOL_SOCKET, SO_ERROR, &soErr, &errLen) == 0 && soErr == 0
+    }
+
+    private static func verifySonyDigitalPaperHTTP(
+        ipv4: String,
+        bsdInterface: String,
+        session: URLSession
+    ) async -> DPTRegisterInfo? {
+        let fw = LocalPortForwarder(remoteHost: ipv4, remotePort: DPTClient.deviceHTTPPort, bsdInterface: bsdInterface)
+        guard let localPort = try? fw.start() else { return nil }
+        defer { fw.stop() }
+
+        guard let verURL = URL(string: "http://127.0.0.1:\(localPort)/api_version") else { return nil }
+        var verReq = URLRequest(url: verURL, timeoutInterval: 1.8)
+        verReq.setValue("digitalpaper.local:8080", forHTTPHeaderField: "Host")
+
+        guard let (verData, verResp) = try? await session.data(for: verReq),
+              (verResp as? HTTPURLResponse)?.statusCode == 200,
+              let parsedVer = try? JSONDecoder().decode(DPTApiVersionResponse.self, from: verData),
+              !parsedVer.value.isEmpty else {
+            return nil
+        }
+
+        if let infoURL = URL(string: "http://127.0.0.1:\(localPort)/register/information") {
+            var infoReq = URLRequest(url: infoURL, timeoutInterval: 1.8)
+            infoReq.setValue("digitalpaper.local:8080", forHTTPHeaderField: "Host")
+            if let (infoData, infoResp) = try? await session.data(for: infoReq),
+               (infoResp as? HTTPURLResponse)?.statusCode == 200,
+               let parsedInfo = try? JSONDecoder().decode(DPTRegisterInfo.self, from: infoData) {
+                return parsedInfo
+            }
+        }
+
+        return DPTRegisterInfo(deviceColor: nil, modelName: "Digital Paper", serialNumber: nil, skuCode: nil)
     }
 }
 

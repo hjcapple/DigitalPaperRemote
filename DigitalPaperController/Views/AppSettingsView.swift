@@ -205,7 +205,7 @@ public struct AppSettingsView: View {
             } header: {
                 Text("Mac Wireless Fallback Address")
             } footer: {
-                Text("When unplugged from USB, your Mac automatically connects wirelessly via Bonjour or this address.")
+                Text("When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot below (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.")
             }
 
             Section("Digital Paper Wi-Fi Networks") {
@@ -379,7 +379,7 @@ public struct AppSettingsView: View {
     private var deviceHeadline: String {
         switch vm.connectionState {
         case .connected(let ep):
-            return String(localized: "\(vm.deviceModelName) · Connected via \(ep.transport.rawValue)")
+            return String(localized: "\(vm.deviceModelName) · Connected via \(ep.transport.localizedName)")
         case .connecting:
             return String(localized: "Searching and connecting to Digital Paper...")
         case .needsPairing:

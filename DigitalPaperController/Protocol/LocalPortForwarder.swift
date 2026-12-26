@@ -196,6 +196,7 @@ public final class LocalPortForwarder: @unchecked Sendable {
             addr6.sin6_addr = in6
             if let scope = explicitScope, !scope.isEmpty {
                 addr6.sin6_scope_id = if_nametoindex(scope)
+                bindSocketToInterface(fd: fd, family: AF_INET6, bsdInterface: scope)
             }
 
             if connectWithTimeout(fd: fd, sockaddrPtr: &addr6, len: socklen_t(MemoryLayout<sockaddr_in6>.size), timeoutSec: 4.0) {
@@ -225,6 +226,7 @@ public final class LocalPortForwarder: @unchecked Sendable {
                 var yes: Int32 = 1
                 setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
                 setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, socklen_t(MemoryLayout<Int32>.size))
+                bindSocketToInterface(fd: fd, family: info.ai_family, bsdInterface: explicitScope)
                 if let aiAddr = info.ai_addr,
                    connectRawWithTimeout(fd: fd, sa: aiAddr, len: info.ai_addrlen, timeoutSec: 4.0) {
                     return fd
@@ -234,6 +236,17 @@ public final class LocalPortForwarder: @unchecked Sendable {
             cur = info.ai_next
         }
         return nil
+    }
+
+    private static func bindSocketToInterface(fd: Int32, family: Int32, bsdInterface: String?) {
+        guard let iface = bsdInterface, !iface.isEmpty else { return }
+        var idx = if_nametoindex(iface)
+        guard idx != 0 else { return }
+        if family == AF_INET {
+            _ = setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &idx, socklen_t(MemoryLayout<UInt32>.size))
+        } else if family == AF_INET6 {
+            _ = setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &idx, socklen_t(MemoryLayout<UInt32>.size))
+        }
     }
 
     private static func connectWithTimeout<T>(fd: Int32, sockaddrPtr: inout T, len: socklen_t, timeoutSec: Double) -> Bool {

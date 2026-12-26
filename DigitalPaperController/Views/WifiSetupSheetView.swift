@@ -23,7 +23,7 @@ public struct WifiSetupSheetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Digital Paper Wi-Fi Settings")
                         .font(.title3.weight(.bold))
-                    Text("Manage Wi-Fi networks on Digital Paper without touching its screen")
+                    Text("Manage Wi-Fi networks on Digital Paper without touching its screen (pre-save iPhone Personal Hotspot with Maximize Compatibility enabled for outdoor use)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

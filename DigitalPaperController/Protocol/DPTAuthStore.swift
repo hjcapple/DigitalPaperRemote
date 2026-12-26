@@ -200,12 +200,17 @@ public enum DPTAuthStore {
         guard !all.isEmpty else { return nil }
 
         let chosen: DPTCredentials
-        if let serial, !serial.isEmpty,
-           let matched = all.first(where: { cred in
-               guard let wsSerial = cred.workspaceSerial, !wsSerial.isEmpty else { return false }
-               return serial == wsSerial || serial.hasSuffix(wsSerial) || wsSerial.hasSuffix(serial)
-           }) {
-            chosen = matched
+        if let serial, !serial.isEmpty {
+            if let matched = all.first(where: { cred in
+                guard let wsSerial = cred.workspaceSerial, !wsSerial.isEmpty else { return false }
+                return serial == wsSerial || serial.hasSuffix(wsSerial) || wsSerial.hasSuffix(serial)
+            }) {
+                chosen = matched
+            } else if let unbound = all.first(where: { ($0.workspaceSerial ?? "").isEmpty }) {
+                chosen = unbound
+            } else {
+                return nil
+            }
         } else {
             chosen = all[0]
         }

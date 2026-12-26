@@ -192,6 +192,8 @@ public final class ControllerViewModel: ObservableObject {
     private var monitorTask: Task<Void, Never>?
     private var flashClearTask: Task<Void, Never>?
     private var lastScrollTurnTime: Date = .distantPast
+    private var lastAutoProbedHotspotSignature: String?
+    private var hotspotAutoProbeAttempts: Int = 0
 
     public init() {
         let defaults = UserDefaults.standard
@@ -247,7 +249,7 @@ public final class ControllerViewModel: ObservableObject {
             if activeDocumentId != nil {
                 parts.append(String(localized: "Page \(currentPage) of \(totalPages)"))
             }
-            var devPart = "\(deviceModelName) (\(ep.transport.rawValue)"
+            var devPart = "\(deviceModelName) (\(ep.transport.localizedName)"
             if let lvl = battery?.levelInt {
                 devPart += " \(lvl)%\(battery?.isCharging == true ? "⚡" : "")"
             }
@@ -408,8 +410,8 @@ public final class ControllerViewModel: ObservableObject {
     }
 
     /// Discovers candidate endpoints:
-    /// - macOS: USB CDC-ECM first (with CDC-ACM switching & NDP warmup), then Bonjour / configured Wi-Fi host.
-    /// - iOS: Configured custom Wi-Fi IP/host + Bonjour (`_digitalpaper._tcp`) local network discovery + `digitalpaper.local`.
+    /// - macOS: USB CDC-ECM first (with CDC-ACM switching & NDP warmup), Personal Hotspot subnet if active, then Bonjour / configured Wi-Fi host.
+    /// - iOS: Personal Hotspot (`bridge100` / `172.20.10.2..14`) fast probe when active, configured Wi-Fi IP/host, Bonjour (`_digitalpaper._tcp`), and `digitalpaper.local`.
     private func discoverCandidateEndpoints() async -> [DPTConnectionEndpoint] {
         var candidates: [DPTConnectionEndpoint] = []
 
@@ -447,13 +449,25 @@ public final class ControllerViewModel: ObservableObject {
         }
         #endif
 
+        // Fast Personal Hotspot probe (`bridge100` / `172.20.10.2..14`): runs ONLY when a hotspot bridge is active (0 packets otherwise).
+        if candidates.isEmpty, DPTHotspotDiscovery.activeHotspotSignature() != nil {
+            let credDir = customCredentialDir.isEmpty ? nil : customCredentialDir
+            let pairedSerials = Set(
+                DPTAuthStore.discoverAllCredentials(customDirectory: credDir)
+                    .compactMap { $0.workspaceSerial?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+            )
+            let hotspotEndpoints = await DPTHotspotDiscovery.discoverHotspotEndpoints(pairedSerials: pairedSerials)
+            candidates.append(contentsOf: hotspotEndpoints)
+        }
+
         var wifiHosts: [String] = []
         let hostTrimmed = wifiHostFallback.trimmingCharacters(in: .whitespacesAndNewlines)
         if !hostTrimmed.isEmpty && hostTrimmed != "digitalpaper.local" {
             wifiHosts.append(hostTrimmed)
         }
 
-        // If no USB device is already found (always true on iPhone), also discover via Bonjour `_digitalpaper._tcp`
+        // Skip blocking 1.8s on Bonjour if USB or Personal Hotspot already located a verified Sony Digital Paper
         if candidates.isEmpty {
             let bonjourHosts = await DPTBonjourDiscovery.discoverWiFiHosts(timeout: 1.8)
             for h in bonjourHosts where !wifiHosts.contains(h) {
@@ -469,18 +483,28 @@ public final class ControllerViewModel: ObservableObject {
         }
 
         for host in wifiHosts {
-            candidates.append(
-                DPTConnectionEndpoint(
-                    transport: .wifi,
-                    host: host,
-                    bsdInterface: nil,
-                    usbSerialNumber: nil,
-                    productName: "Digital Paper"
+            if !candidates.contains(where: { $0.host == host }) {
+                candidates.append(
+                    DPTConnectionEndpoint(
+                        transport: .wifi,
+                        host: host,
+                        bsdInterface: nil,
+                        usbSerialNumber: nil,
+                        productName: "Digital Paper"
+                    )
                 )
-            )
+            }
         }
 
         return candidates
+    }
+
+    public func handleSceneBecameActive() {
+        guard !isConnected, !showPairingSheet else { return }
+        if case .connecting = connectionState { return }
+        if DPTHotspotDiscovery.activeHotspotSignature() != nil {
+            Task { await connectAutomatically() }
+        }
     }
 
     public func connectAutomatically(explicitCredentials: DPTCredentials? = nil) async {
@@ -489,7 +513,11 @@ public final class ControllerViewModel: ObservableObject {
         #if os(macOS)
         connectionState = .connecting(String(localized: "Searching for Sony Digital Paper via USB / Wi-Fi..."))
         #else
-        connectionState = .connecting(String(localized: "Searching for Sony Digital Paper on Wi-Fi..."))
+        if DPTHotspotDiscovery.activeHotspotSignature() != nil {
+            connectionState = .connecting(String(localized: "Searching for Sony Digital Paper on Personal Hotspot..."))
+        } else {
+            connectionState = .connecting(String(localized: "Searching for Sony Digital Paper on Wi-Fi..."))
+        }
         #endif
         statusBanner = String(localized: "Connecting to Sony Digital Paper...")
 
@@ -525,11 +553,11 @@ public final class ControllerViewModel: ObservableObject {
         }
 
         #if os(macOS)
-        connectionState = .failed(String(localized: "Device not found. Connect via USB cable or join the same Wi-Fi network with the device awake."))
+        connectionState = .failed(String(localized: "Device not found. Connect via USB cable or join the same Wi-Fi / Personal Hotspot with the device awake."))
         statusBanner = String(localized: "Connection failed: check USB / Wi-Fi, or press the power button on top of Digital Paper to wake it.")
         #else
-        connectionState = .failed(String(localized: "Digital Paper not found on Wi-Fi. Make sure iPhone and Digital Paper are on the same network with Wi-Fi enabled."))
-        statusBanner = String(localized: "Disconnected: ensure Digital Paper is awake on the same Wi-Fi, or enter its IP in Settings.")
+        connectionState = .failed(String(localized: "Digital Paper not found. Join the same Wi-Fi or turn on iPhone Personal Hotspot with the device awake."))
+        statusBanner = String(localized: "Disconnected: join the same Wi-Fi, turn on Personal Hotspot, or enter its IP in Settings.")
         #endif
     }
 
@@ -558,8 +586,24 @@ public final class ControllerViewModel: ObservableObject {
             }.value
             if usbFound {
                 await connectAutomatically()
+                return
             }
             #endif
+
+            // State-transition Personal Hotspot check (< 0.1ms `getifaddrs`, 0 packets when hotspot is idle; max 2 probes per session)
+            if let sig = DPTHotspotDiscovery.activeHotspotSignature() {
+                if sig != lastAutoProbedHotspotSignature {
+                    lastAutoProbedHotspotSignature = sig
+                    hotspotAutoProbeAttempts = 1
+                    await connectAutomatically()
+                } else if hotspotAutoProbeAttempts < 2 {
+                    hotspotAutoProbeAttempts += 1
+                    await connectAutomatically()
+                }
+            } else {
+                lastAutoProbedHotspotSignature = nil
+                hotspotAutoProbeAttempts = 0
+            }
         case .connecting, .needsPairing:
             break
         }

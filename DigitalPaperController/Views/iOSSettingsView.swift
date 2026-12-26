@@ -87,12 +87,12 @@ public struct iOSSettingsView: View {
             Button {
                 Task { await vm.connectAutomatically() }
             } label: {
-                Label("Scan & Reconnect via Wi-Fi", systemImage: "arrow.triangle.2.circlepath")
+                Label("Scan & Reconnect (Wi-Fi / Hotspot)", systemImage: "arrow.triangle.2.circlepath")
             }
         } header: {
             Text("Digital Paper Connection")
         } footer: {
-            Text("Automatically discovers Sony Digital Paper on the same Wi-Fi via Bonjour, or enter its LAN IP manually.")
+            Text("Automatically discovers Sony Digital Paper on the same Wi-Fi via Bonjour or directly over iPhone Personal Hotspot when no Wi-Fi router is available.")
         }
     }
 

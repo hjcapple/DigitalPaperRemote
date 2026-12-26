@@ -837,24 +837,24 @@
         }
       }
     },
-    "Automatically discovers Sony Digital Paper on the same Wi-Fi via Bonjour, or enter its LAN IP manually.": {
+    "Automatically discovers Sony Digital Paper on the same Wi-Fi via Bonjour or directly over iPhone Personal Hotspot when no Wi-Fi router is available.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatically discovers Sony Digital Paper on the same Wi-Fi via Bonjour, or enter its LAN IP manually."
+            "value": "Automatically discovers Sony Digital Paper on the same Wi-Fi via Bonjour or directly over iPhone Personal Hotspot when no Wi-Fi router is available."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "默认通过局域网 Bonjour 自动寻找同一 Wi-Fi 下的索尼电子纸；也可直接填入电子纸的局域网 IP。"
+            "value": "在同一 Wi-Fi 下通过 Bonjour 自动发现电子纸；无路由器环境下开启 iPhone 个人热点即可直接自动连接。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預設透過區域網路 Bonjour 自動尋找同一 Wi-Fi 下的 Sony 電子紙；也可直接填入電子紙的區域網路 IP。"
+            "value": "在同一 Wi-Fi 下透過 Bonjour 自動探索電子紙；無路由器環境下開啟 iPhone 個人熱點即可直接自動連線。"
           }
         }
       }
@@ -2003,24 +2003,24 @@
         }
       }
     },
-    "Device not found. Connect via USB cable or join the same Wi-Fi network with the device awake.": {
+    "Device not found. Connect via USB cable or join the same Wi-Fi / Personal Hotspot with the device awake.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device not found. Connect via USB cable or join the same Wi-Fi network with the device awake."
+            "value": "Device not found. Connect via USB cable or join the same Wi-Fi / Personal Hotspot with the device awake."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未检测到设备。请确认数据线已连接或与电子纸处于同一 Wi-Fi 且设备已开机。"
+            "value": "未检测到设备。请插入 USB 数据线，或确保电子纸已唤醒并处于同一 Wi-Fi / 个人热点下。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未偵測到裝置。請確認傳輸線已連接或與電子紙處於同一 Wi-Fi 且裝置已開機。"
+            "value": "未偵測到裝置。請連接 USB 傳輸線，或確認電子紙已喚醒並處於同一 Wi-Fi / 個人熱點下。"
           }
         }
       }
@@ -2289,24 +2289,24 @@
         }
       }
     },
-    "Digital Paper not found on Wi-Fi. Make sure iPhone and Digital Paper are on the same network with Wi-Fi enabled.": {
+    "Digital Paper not found. Join the same Wi-Fi or turn on iPhone Personal Hotspot with the device awake.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Digital Paper not found on Wi-Fi. Make sure iPhone and Digital Paper are on the same network with Wi-Fi enabled."
+            "value": "Digital Paper not found. Join the same Wi-Fi or turn on iPhone Personal Hotspot with the device awake."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未在当前 Wi-Fi 找到电子纸。请确认手机与电子纸处于同一局域网且电子纸 Wi-Fi 已开启。"
+            "value": "未找到电子纸。请处于同一 Wi-Fi 下，或开启 iPhone 个人热点并确保电子纸已唤醒。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未在目前 Wi-Fi 找到電子紙。請確認手機與電子紙處於同一區域網路且電子紙 Wi-Fi 已開啟。"
+            "value": "找不到電子紙。請連上同一 Wi-Fi，或開啟 iPhone 個人熱點並確認電子紙已喚醒。"
           }
         }
       }
@@ -2355,24 +2355,24 @@
         }
       }
     },
-    "Disconnected: ensure Digital Paper is awake on the same Wi-Fi, or enter its IP in Settings.": {
+    "Disconnected: join the same Wi-Fi, turn on Personal Hotspot, or enter its IP in Settings.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disconnected: ensure Digital Paper is awake on the same Wi-Fi, or enter its IP in Settings."
+            "value": "Disconnected: join the same Wi-Fi, turn on Personal Hotspot, or enter its IP in Settings."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未连接：请确认电子纸已连入同一 Wi-Fi 并处于唤醒状态，或在设置中输入设备 IP。"
+            "value": "未连接：请加入同一 Wi-Fi、开启个人热点，或在设置中填写设备 IP。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未連線：請確認電子紙已連入同一 Wi-Fi 並處於喚醒狀態，或在設定中輸入裝置 IP。"
+            "value": "未連線：請加入同一 Wi-Fi、開啟個人熱點，或在設定中輸入裝置 IP。"
           }
         }
       }
@@ -2549,28 +2549,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "請確保電子紙已透過 USB 傳輸線或同一 Wi-Fi 連線且處於開機狀態。"
-          }
-        }
-      }
-    },
-    "Ensure iPhone and Sony Digital Paper are on the same Wi-Fi and awake. For first-time setup, open Settings below to pair or import a key.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ensure iPhone and Sony Digital Paper are on the same Wi-Fi and awake. For first-time setup, open Settings below to pair or import a key."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且电子纸处于唤醒状态；首次连接可在底部「设置」中完成配对或导入密钥。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請確保 iPhone 與 Sony 電子紙連線在同一 Wi-Fi 且電子紙處於喚醒狀態；首次連線可在底部「設定」中完成配對或匯入金鑰。"
           }
         }
       }
@@ -3763,6 +3741,28 @@
         }
       }
     },
+    "Hotspot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hotspot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个人热点"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人熱點"
+          }
+        }
+      }
+    },
     "Import .dptkey Backup from Files / AirDrop...": {
       "localizations": {
         "en": {
@@ -4027,6 +4027,28 @@
         }
       }
     },
+    "Join the same Wi-Fi, or turn on iPhone Personal Hotspot when outdoors without Wi-Fi. For first-time setup, open Settings below to pair or import a key.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join the same Wi-Fi, or turn on iPhone Personal Hotspot when outdoors without Wi-Fi. For first-time setup, open Settings below to pair or import a key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请连接同一 Wi-Fi；户外无 Wi-Fi 时可直接开启 iPhone「个人热点」。首次使用请前往下方「设置」完成配对或导入密钥。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請連上同一 Wi-Fi；戶外無 Wi-Fi 時可直接開啟 iPhone「個人熱點」。首次使用請前往下方「設定」完成配對或匯入金鑰。"
+          }
+        }
+      }
+    },
     "Keep iPhone Screen Awake While Reading": {
       "localizations": {
         "en": {
@@ -4269,24 +4291,24 @@
         }
       }
     },
-    "Manage Wi-Fi networks on Digital Paper without touching its screen": {
+    "Manage Wi-Fi networks on Digital Paper without touching its screen (pre-save iPhone Personal Hotspot with Maximize Compatibility enabled for outdoor use)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manage Wi-Fi networks on Digital Paper without touching its screen"
+            "value": "Manage Wi-Fi networks on Digital Paper without touching its screen (pre-save iPhone Personal Hotspot with Maximize Compatibility enabled for outdoor use)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "免触屏管理电子纸上的 Wi-Fi 热点配置"
+            "value": "无需触控墨水屏即可管理电子纸 Wi-Fi（可提前添加开启「最大兼容性」的 iPhone 个人热点以便户外无网使用）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "免觸控管理電子紙上的 Wi-Fi 熱點設定"
+            "value": "無需觸控墨水螢幕即可管理電子紙 Wi-Fi（可預先加入開啟「最大相容性」的 iPhone 個人熱點以便戶外無網使用）"
           }
         }
       }
@@ -6117,24 +6139,46 @@
         }
       }
     },
-    "Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi and paired.": {
+    "Personal Hotspot (%@)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi and paired."
+            "value": "Personal Hotspot (%@)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先确保 iPhone 与索尼电子纸连接在同一 Wi-Fi 且已完成配对。"
+            "value": "个人热点 (%@)"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請先確保 iPhone 與 Sony 電子紙連線在同一 Wi-Fi 且已完成配對。"
+            "value": "個人熱點 (%@)"
+          }
+        }
+      }
+    },
+    "Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi (or iPhone Personal Hotspot) and paired.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi (or iPhone Personal Hotspot) and paired."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请确保 iPhone 与索尼电子纸处于同一 Wi-Fi（或已连接 iPhone 个人热点）且已完成配对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請確認 iPhone 與 Sony 電子紙處於同一 Wi-Fi（或已連上 iPhone 個人熱點）且已完成配對。"
           }
         }
       }
@@ -6531,28 +6575,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "立即重連"
-          }
-        }
-      }
-    },
-    "Reconnect Wi-Fi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconnect Wi-Fi"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重连 Wi-Fi"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重連 Wi-Fi"
           }
         }
       }
@@ -7239,24 +7261,24 @@
         }
       }
     },
-    "Scan & Reconnect via Wi-Fi": {
+    "Scan & Reconnect (Wi-Fi / Hotspot)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan & Reconnect via Wi-Fi"
+            "value": "Scan & Reconnect (Wi-Fi / Hotspot)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "扫描并重新连接 Wi-Fi"
+            "value": "扫描并重连（Wi-Fi / 个人热点）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "掃描並重新連線 Wi-Fi"
+            "value": "掃描並重新連線（Wi-Fi / 個人熱點）"
           }
         }
       }
@@ -7499,6 +7521,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在偵測電子紙裝置..."
+          }
+        }
+      }
+    },
+    "Searching for Sony Digital Paper on Personal Hotspot...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching for Sony Digital Paper on Personal Hotspot..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在通过个人热点搜索索尼电子纸..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在透過個人熱點搜尋 Sony 電子紙..."
           }
         }
       }
@@ -8823,6 +8867,28 @@
         }
       }
     },
+    "USB": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB"
+          }
+        }
+      }
+    },
     "USB Cable": {
       "localizations": {
         "en": {
@@ -9153,24 +9219,24 @@
         }
       }
     },
-    "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour or this address.": {
+    "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot below (with Maximize Compatibility enabled) for outdoor use without Wi-Fi.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour or this address."
+            "value": "When unplugged from USB, your Mac automatically connects wirelessly via Bonjour, Personal Hotspot, or this address. Tip: Pre-save your iPhone Personal Hotspot below (with Maximize Compatibility enabled) for outdoor use without Wi-Fi."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拔掉 USB 数据线时，Mac 会自动通过 Bonjour 或此地址无线连接电子纸。"
+            "value": "拔掉 USB 线后，Mac 会自动通过 Bonjour、个人热点或上述地址无线连接。提示：可在下方提前保存 iPhone 个人热点（开启「最大兼容性」），出门无 Wi-Fi 也能无线翻页。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "拔除 USB 傳輸線時，Mac 會自動透過 Bonjour 或此位址無線連線至電子紙。"
+            "value": "拔除 USB 線後，Mac 會自動透過 Bonjour、個人熱點或上述位址無線連線。提示：可在下方預先儲存 iPhone 個人熱點（開啟「最大相容性」），外出無 Wi-Fi 也能無線翻頁。"
           }
         }
       }

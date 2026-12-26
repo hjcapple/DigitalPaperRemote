@@ -64,6 +64,8 @@ struct DigitalPaperControllerApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var miniController: MiniRemoteWindowController?
+    #else
+    @Environment(\.scenePhase) private var scenePhase
     #endif
     @StateObject private var viewModel = ControllerViewModel()
 
@@ -182,6 +184,11 @@ struct DigitalPaperControllerApp: App {
             iOSMainTabView(vm: viewModel)
                 .onAppear {
                     viewModel.start()
+                }
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        viewModel.handleSceneBecameActive()
+                    }
                 }
                 .onOpenURL { url in
                     let ext = url.pathExtension.lowercased()

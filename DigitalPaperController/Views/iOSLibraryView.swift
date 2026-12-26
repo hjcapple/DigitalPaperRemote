@@ -298,7 +298,7 @@ public struct iOSLibraryView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi and paired.")
+                Text("Please make sure your iPhone and Sony Digital Paper are on the same Wi-Fi (or iPhone Personal Hotspot) and paired.")
             }
             .confirmationDialog(
                 entryPendingDeletion?.isFolder == true
@@ -432,12 +432,12 @@ public struct iOSLibraryView: View {
                             .font(.subheadline.weight(.medium))
                     }
 
-                    Text("Ensure iPhone and Sony Digital Paper are on the same Wi-Fi and awake. For first-time setup, open Settings below to pair or import a key.")
+                    Text("Join the same Wi-Fi, or turn on iPhone Personal Hotspot when outdoors without Wi-Fi. For first-time setup, open Settings below to pair or import a key.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
                     HStack(spacing: 10) {
-                        Button("Reconnect Wi-Fi") {
+                        Button("Reconnect") {
                             Task { await vm.connectAutomatically() }
                         }
                         .buttonStyle(.borderedProminent)
