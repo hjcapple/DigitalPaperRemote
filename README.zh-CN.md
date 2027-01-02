@@ -71,10 +71,12 @@
 
 | 平台 | 最低要求 |
 | --- | --- |
-| macOS | 14.0+ |
+| macOS | 12.0+（Monterey，支持 Intel 和 Apple 芯片） |
 | iOS / iPadOS | 17.0+ |
-| Xcode | 15+ |
+| Xcode | 26+（仅从源码编译时需要） |
 | 适用设备 | Sony DPT-RP1 / DPT-CP1 |
+
+如果使用 macOS Monterey，请在能运行 Xcode 26 或更高版本的 Mac 上编译，再将 `DigitalPaperRemote.app` 复制到 Monterey 的 Mac 上。运行 App 不需要安装 Xcode。
 
 1. 用 Xcode 打开 `DigitalPaperRemote.xcodeproj`。
 2. 选择 **DigitalPaperRemote** Scheme，目标选择 **My Mac** 或 **iPhone / iPad**。

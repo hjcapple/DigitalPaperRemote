@@ -108,7 +108,7 @@ public struct WifiNetworkEditorSheet: View {
                 networkIdentitySection
                 ipv4ConfigurationSection
             }
-            .formStyle(.grouped)
+            .paperSettingsForm()
 
             if let err = localErrorMessage {
                 HStack(spacing: 6) {

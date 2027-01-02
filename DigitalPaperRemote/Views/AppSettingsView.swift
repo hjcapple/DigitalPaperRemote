@@ -1,5 +1,40 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
+
+struct PaperSettingsLink<Label: View>: View {
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        if #available(macOS 14, *) {
+            SettingsLink(label: label)
+        } else {
+            Button {
+                let action: Selector
+                if #available(macOS 13, *) {
+                    action = Selector(("showSettingsWindow:"))
+                } else {
+                    action = Selector(("showPreferencesWindow:"))
+                }
+                NSApp.sendAction(action, to: nil, from: nil)
+            } label: {
+                label()
+            }
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func paperSettingsForm() -> some View {
+        if #available(macOS 13, *) {
+            formStyle(.grouped)
+        } else {
+            // Monterey forms don't scroll by default; saved networks can exceed the window height.
+            ScrollView { self.padding() }
+        }
+    }
+}
 
 public struct AppSettingsView: View {
     @ObservedObject var vm: ControllerViewModel
@@ -42,12 +77,12 @@ public struct AppSettingsView: View {
         .onAppear {
             editingOwner = vm.ownerName
         }
-        .onChange(of: vm.ownerName) { _, newValue in
+        .onChange(of: vm.ownerName) { newValue in
             editingOwner = newValue
         }
         .sheet(isPresented: $showLocalPairingSheet) {
             PairingSheetView(vm: vm)
-                .onChange(of: vm.showPairingSheet) { _, val in
+                .onChange(of: vm.showPairingSheet) { val in
                     if !val {
                         showLocalPairingSheet = false
                     }
@@ -156,7 +191,7 @@ public struct AppSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .paperSettingsForm()
         .onAppear {
             vm.refreshMacPDFPrintServiceStatus()
         }
@@ -282,7 +317,7 @@ public struct AppSettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .paperSettingsForm()
     }
 
     // MARK: - Tab 3: Wi-Fi Configuration (Saved Networks Manager + Nearby Scan + Fallback Host)
@@ -431,7 +466,7 @@ public struct AppSettingsView: View {
                 Text("Used when Bonjour or Personal Hotspot discovery is unavailable.")
             }
         }
-        .formStyle(.grouped)
+        .paperSettingsForm()
         .task {
             if vm.isConnected {
                 await vm.loadWifiOverview()
@@ -571,7 +606,7 @@ public struct AppSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .paperSettingsForm()
     }
 
     // MARK: - Helpers

@@ -71,10 +71,12 @@ A common issue on aging Sony DPT-RP1 / DPT-CP1 readers is **touchscreen failure*
 
 | Platform | Minimum |
 | --- | --- |
-| macOS | 14.0+ |
+| macOS | 12.0+ (Monterey, Intel or Apple silicon) |
 | iOS / iPadOS | 17.0+ |
-| Xcode | 15+ |
+| Xcode | 26+ (only for building from source) |
 | Device | Sony DPT-RP1 / DPT-CP1 |
+
+To use Paper Remote on macOS Monterey, build the app on a newer Mac that supports Xcode 26 or later, then copy `DigitalPaperRemote.app` to the Monterey Mac. Xcode isn't needed to run the app.
 
 1. Open `DigitalPaperRemote.xcodeproj` in Xcode.
 2. Select the **DigitalPaperRemote** scheme and choose **My Mac** or your **iPhone / iPad**.

@@ -53,7 +53,7 @@ public struct MainWindowView: View {
     @ObservedObject var vm: ControllerViewModel
     let onToggleMiniRemote: () -> Void
 
-    @State private var splitVisibility: NavigationSplitViewVisibility = .all
+    @State private var isSidebarVisible = true
     @State private var isSidebarDropTargeted: Bool = false
     @State private var jumpPageInput: String = "1"
     @State private var sliderDragPage: Double? = nil
@@ -61,7 +61,6 @@ public struct MainWindowView: View {
 
     // Folder & Rename Dialog State
     @State private var entryPendingDeletion: DPTEntry?
-    @State private var showNewFolderAlert: Bool = false
     @State private var newFolderParentId: String? = nil
     @State private var newFolderNameInput: String = ""
     @State private var entryPendingRename: DPTEntry?
@@ -72,57 +71,110 @@ public struct MainWindowView: View {
         self.onToggleMiniRemote = onToggleMiniRemote
     }
 
-    public var body: some View {
-        NavigationSplitView(columnVisibility: $splitVisibility) {
-            sidebarContainer
-                .navigationSplitViewColumnWidth(min: 235, ideal: 330, max: 1800)
-                .background(SidebarResizeUnlocker().frame(width: 0, height: 0))
-                .toolbar {
-                    if splitVisibility != .detailOnly {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button {
-                                vm.promptAndUploadPDF()
-                            } label: {
-                                Label("Import PDF", systemImage: "plus")
-                            }
-                            .labelStyle(.titleAndIcon)
-                            .disabled(!vm.isConnected || vm.isBusyDocumentOp)
-                            .help("Import PDF from Mac to Digital Paper and open immediately (⌘O)")
-                        }
-                    }
+    private var importButton: some View {
+        Button {
+            vm.promptAndUploadPDF()
+        } label: {
+            Label("Import PDF", systemImage: "plus")
+        }
+        .labelStyle(.titleAndIcon)
+        .disabled(!vm.isConnected || vm.isBusyDocumentOp)
+        .help("Import PDF from Mac to Digital Paper and open immediately (⌘O)")
+    }
+
+    private var reader: some View {
+        VStack(spacing: 0) {
+            InteractiveScreenView(vm: vm)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            Divider()
+            bottomControlBar
+        }
+    }
+
+    @ViewBuilder
+    private var readerWithContents: some View {
+        if #available(macOS 14, *) {
+            reader.inspector(isPresented: $vm.showTOCInspector) {
+                tocInspectorContent.inspectorColumnWidth(min: 220, ideal: 280, max: 540)
+            }
+        } else {
+            HSplitView {
+                reader
+                if vm.showTOCInspector {
+                    tocInspectorContent.frame(minWidth: 220, idealWidth: 280, maxWidth: 540)
                 }
-        } detail: {
-            VStack(spacing: 0) {
-                InteractiveScreenView(vm: vm)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 8)
-                    .padding(.bottom, 8)
-                Divider()
-                bottomControlBar
             }
-            .inspector(isPresented: $vm.showTOCInspector) {
-                tocInspectorContent
-                    .inspectorColumnWidth(min: 220, ideal: 280, max: 540)
-            }
+        }
+    }
+
+    @ViewBuilder
+    private var windowLayout: some View {
+        let sidebar = sidebarContainer
+            .background(SidebarResizeUnlocker().frame(width: 0, height: 0))
+        let detail = readerWithContents
             .navigationTitle(vm.windowDisplayTitle)
             .navigationSubtitle(vm.windowDisplaySubtitle)
+
+        if #available(macOS 13, *) {
+            NavigationSplitView(columnVisibility: Binding(
+                get: { isSidebarVisible ? .all : .detailOnly },
+                set: { isSidebarVisible = $0 != .detailOnly }
+            )) {
+                sidebar
+                    .navigationSplitViewColumnWidth(min: 235, ideal: 330, max: 1800)
+                    .toolbar {
+                        if isSidebarVisible {
+                            ToolbarItem(placement: .primaryAction) { importButton }
+                        }
+                    }
+            } detail: {
+                detail.toolbar { detailToolbarContent }
+            }
+        } else {
+            NavigationView {
+                sidebar
+                    .frame(minWidth: 235, idealWidth: 330, maxWidth: 1800)
+                detail
+            }
             .toolbar {
-                detailToolbarContent
+                ToolbarItem(placement: .navigation) {
+                    Button {
+                        NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil)
+                    } label: {
+                        Image(systemName: "sidebar.left")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) { importButton }
+                // Monterey supports conditional views, but not conditional toolbar items.
+                ToolbarItem(placement: .principal) {
+                    if vm.viewingPanes.count > 1 { panePicker }
+                }
+                screenTools
+                readingTools
+                settingsTool
             }
         }
-        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-            handleDroppedProviders(providers)
-        }
-        .onChange(of: vm.focusPageJumpTrigger) { _, _ in
-            jumpPageInput = ""
-            isPageInputFocused = true
-        }
-        .onChange(of: vm.newFolderPromptTrigger) { _, _ in
-            guard vm.isConnected else { return }
-            newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
-            newFolderNameInput = ""
-            showNewFolderAlert = true
-        }
+    }
+
+    private var libraryWindow: some View {
+        windowLayout
+            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                handleDroppedProviders(providers)
+            }
+            .onChange(of: vm.focusPageJumpTrigger) { _ in
+                jumpPageInput = ""
+                isPageInputFocused = true
+            }
+            .onChange(of: vm.newFolderPromptTrigger) { _ in
+                guard vm.isConnected else { return }
+                newFolderNameInput = ""
+                newFolderParentId = (vm.libraryScope == .folders) ? vm.currentFolderId : "root"
+            }
+    }
+
+    public var body: some View {
+        libraryWindow
         // First-run unpaired auto-sheet on MainWindow
         .sheet(isPresented: Binding(
             get: {
@@ -164,67 +216,57 @@ public struct MainWindowView: View {
                     : String(localized: "This action cannot be undone.")
             )
         }
-        // New Folder Prompt Alert
-        .alert("New Folder", isPresented: $showNewFolderAlert) {
-            TextField("Folder Name", text: $newFolderNameInput)
-            Button("Create") {
-                let name = newFolderNameInput
-                let parent = newFolderParentId
-                newFolderNameInput = ""
-                newFolderParentId = nil
-                Task { await vm.createNewFolder(name: name, inParentId: parent) }
-            }
-            Button("Cancel", role: .cancel) {
-                newFolderNameInput = ""
-                newFolderParentId = nil
-            }
-        } message: {
-            Text("Create a new folder on your Digital Paper")
+        .namePrompt(
+            String(localized: "New Folder"), item: $newFolderParentId,
+            field: "Folder Name", text: $newFolderNameInput, confirm: "Create",
+            message: { _ in Text("Create a new folder on your Digital Paper") }
+        ) { parent, name in
+            Task { await vm.createNewFolder(name: name, inParentId: parent) }
         }
-        // Rename Entry Prompt Alert
-        .alert(
+        .namePrompt(
             entryPendingRename?.isFolder == true ? String(localized: "Rename Folder") : String(localized: "Rename Document"),
-            isPresented: Binding(
-                get: { entryPendingRename != nil },
-                set: { if !$0 { entryPendingRename = nil } }
-            ),
-            presenting: entryPendingRename
-        ) { entry in
-            TextField("New Name", text: $renameInput)
-            Button("Save") {
-                let targetName = renameInput
-                entryPendingRename = nil
-                Task { await vm.renameEntry(entry, to: targetName) }
-            }
-            Button("Cancel", role: .cancel) {
-                entryPendingRename = nil
-            }
-        } message: { entry in
-            Text("Current name: \(entry.entryName)")
+            item: $entryPendingRename,
+            field: "New Name", text: $renameInput, confirm: "Save",
+            message: { Text("Current name: \($0.entryName)") }
+        ) { entry, name in
+            Task { await vm.renameEntry(entry, to: name) }
         }
     }
 
     // MARK: - Right Reading Area Toolbar (Pure Reading & View Controls + Settings)
 
+    @available(macOS 13, *)
     @ToolbarContentBuilder
     private var detailToolbarContent: some ToolbarContent {
         if vm.viewingPanes.count > 1 {
-            ToolbarItem(placement: .principal) {
-                Picker("Split View Target", selection: Binding(
-                    get: { vm.selectedPaneIndex },
-                    set: { vm.selectViewingPane(at: $0) }
-                )) {
-                    ForEach(Array(vm.viewingPanes.enumerated()), id: \.offset) { idx, pane in
-                        Text(pane.position == "right" ? String(localized: "Right Pane") : String(localized: "Left Pane")).tag(idx)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 150)
-                .help("Digital Paper is in side-by-side split view; choose which document to control")
+            ToolbarItem(placement: .principal) { panePicker }
+        }
+        screenTools
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        readingTools
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        settingsTool
+    }
+
+    private var panePicker: some View {
+        Picker("Split View Target", selection: Binding(
+            get: { vm.selectedPaneIndex },
+            set: { vm.selectViewingPane(at: $0) }
+        )) {
+            ForEach(Array(vm.viewingPanes.enumerated()), id: \.offset) { idx, pane in
+                Text(pane.position == "right" ? String(localized: "Right Pane") : String(localized: "Left Pane")).tag(idx)
             }
         }
+        .pickerStyle(.segmented)
+        .frame(width: 150)
+        .help("Digital Paper is in side-by-side split view; choose which document to control")
+    }
 
-        // Group 1: Screen Mirror, Refresh & Capture (3 items)
+    private var screenTools: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Toggle(isOn: $vm.autoMirrorScreen) {
                 Label(
@@ -250,12 +292,9 @@ public struct MainWindowView: View {
             .disabled(!vm.isConnected)
             .help("Save 1650×2200 lossless PNG screenshot to Mac (⇧⌘S)")
         }
+    }
 
-        if #available(macOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-        }
-
-        // Group 2: Reading Auxiliary Panels (Mini Floating Remote & Book TOC)
+    private var readingTools: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 onToggleMiniRemote()
@@ -269,14 +308,11 @@ public struct MainWindowView: View {
             }
             .help("Show or hide Table of Contents inspector (⌘T)")
         }
+    }
 
-        if #available(macOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-        }
-
-        // Group 3: Global Settings
+    private var settingsTool: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
-            SettingsLink {
+            PaperSettingsLink {
                 Label("Settings", systemImage: "gearshape")
             }
             .help("Open Settings: reading preferences, auto-sleep, Wi-Fi, pairing backup & power (⌘,)")
@@ -381,7 +417,7 @@ public struct MainWindowView: View {
                     }
                 }
                 .listStyle(.sidebar)
-                .contextMenu(forSelectionType: String.self) { selectedIds in
+                .librarySelectionMenu { selectedIds in
                     if let firstId = selectedIds.first,
                        let entry = vm.entries.first(where: { $0.entryId == firstId }) {
                         if entry.isFolder {
@@ -472,7 +508,6 @@ public struct MainWindowView: View {
             Button {
                 newFolderParentId = vm.currentFolderId
                 newFolderNameInput = ""
-                showNewFolderAlert = true
             } label: {
                 Label("New Folder", systemImage: "folder.badge.plus")
                     .font(.caption2)
@@ -548,7 +583,6 @@ public struct MainWindowView: View {
             Button("New Folder...") {
                 newFolderParentId = doc.parentFolderId ?? "root"
                 newFolderNameInput = ""
-                showNewFolderAlert = true
             }
         }
         Divider()
@@ -569,7 +603,6 @@ public struct MainWindowView: View {
         Button("New Subfolder Here...") {
             newFolderParentId = folder.entryId
             newFolderNameInput = ""
-            showNewFolderAlert = true
         }
         Divider()
         Button("Rename Folder...") {
@@ -733,7 +766,7 @@ public struct MainWindowView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
 
-                    SettingsLink {
+                    PaperSettingsLink {
                         Text("Settings & Pairing...")
                     }
                     .controlSize(.small)
@@ -784,7 +817,7 @@ public struct MainWindowView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             } else {
-                SettingsLink {
+                PaperSettingsLink {
                     Image(systemName: "gearshape")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -888,12 +921,12 @@ public struct MainWindowView: View {
                             .onAppear {
                                 jumpPageInput = "\(vm.currentPage)"
                             }
-                            .onChange(of: vm.currentPage) { _, newPage in
+                            .onChange(of: vm.currentPage) { newPage in
                                 if !isPageInputFocused {
                                     jumpPageInput = "\(newPage)"
                                 }
                             }
-                            .onChange(of: isPageInputFocused) { _, focused in
+                            .onChange(of: isPageInputFocused) { focused in
                                 if !focused {
                                     jumpPageInput = "\(vm.currentPage)"
                                 }
@@ -1022,6 +1055,74 @@ public struct MainWindowView: View {
     }
 }
 
+// MARK: - Library compatibility
+
+private extension View {
+    @ViewBuilder
+    func namePrompt<Item>(
+        _ title: String, item: Binding<Item?>,
+        field: LocalizedStringKey, text: Binding<String>, confirm: LocalizedStringKey,
+        message: @escaping (Item) -> Text, submit: @escaping (Item, String) -> Void
+    ) -> some View {
+        let presented = Binding(
+            get: { item.wrappedValue != nil },
+            set: { if !$0 { item.wrappedValue = nil } }
+        )
+        if #available(macOS 13, *) {
+            alert(title, isPresented: presented, presenting: item.wrappedValue) { target in
+                TextField(field, text: text)
+                Button(confirm) { submit(target, text.wrappedValue) }
+                Button("Cancel", role: .cancel) {}
+            } message: { message($0) }
+        } else {
+            // Monterey alerts only support buttons in the actions builder.
+            sheet(isPresented: presented) {
+                if let target = item.wrappedValue {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(title).font(.headline)
+                        message(target).foregroundStyle(.secondary)
+                        TextField(field, text: text).textFieldStyle(.roundedBorder)
+                        HStack {
+                            Spacer()
+                            Button("Cancel", role: .cancel) { presented.wrappedValue = false }
+                                .keyboardShortcut(.cancelAction)
+                            Button(confirm) {
+                                submit(target, text.wrappedValue)
+                                presented.wrappedValue = false
+                            }
+                            .keyboardShortcut(.defaultAction)
+                        }
+                    }
+                    .padding(20)
+                    .frame(width: 360)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func librarySelectionMenu<Menu: View>(
+        @ViewBuilder _ menu: @escaping (Set<String>) -> Menu,
+        primaryAction: @escaping (Set<String>) -> Void
+    ) -> some View {
+        if #available(macOS 13, *) {
+            contextMenu(forSelectionType: String.self, menu: menu, primaryAction: primaryAction)
+        } else {
+            // Monterey uses the per-row context menus and double-click gestures.
+            self
+        }
+    }
+
+    @ViewBuilder
+    func legacyDoubleClick(_ action: @escaping () -> Void) -> some View {
+        if #available(macOS 13, *) {
+            self
+        } else {
+            simultaneousGesture(TapGesture(count: 2).onEnded { action() })
+        }
+    }
+}
+
 // MARK: - Sidebar Row Views
 
 private struct FolderLibraryRow: View {
@@ -1064,6 +1165,7 @@ private struct FolderLibraryRow: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
+        .legacyDoubleClick(onEnter)
         .onHover { isHovered = $0 }
     }
 }
@@ -1098,7 +1200,7 @@ private struct BookLibraryRow: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: isCurrentOnDevice ? "book.pages.fill" : "doc.richtext")
+            Image(systemName: isCurrentOnDevice ? currentBookIcon : "doc.richtext")
                 .font(.system(size: 15, weight: isCurrentOnDevice ? .semibold : .regular))
                 .foregroundStyle(isCurrentOnDevice ? Color.accentColor : .secondary)
                 .frame(width: 20)
@@ -1156,7 +1258,13 @@ private struct BookLibraryRow: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
+        .legacyDoubleClick(onOpenAtLastPage)
         .onHover { isHovered = $0 }
+    }
+
+    private var currentBookIcon: String {
+        if #available(macOS 14, *) { return "book.pages.fill" }
+        return "book.fill"
     }
 }
 
